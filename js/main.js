@@ -19,6 +19,8 @@
   /* ---------- Sticky header + hero parallax (rAF-throttled) ---------- */
   var header = document.getElementById("siteHeader");
   var heroVisual = document.querySelector(".hero-visual");
+  var heroGrid = document.querySelector(".hero-grid");
+  var auroraEl = document.querySelector(".aurora");
   function mqMatches(q) { return (typeof window.matchMedia === "function") ? window.matchMedia(q).matches : false; }
   var reduceMotion = mqMatches("(prefers-reduced-motion: reduce)");
   var scrollTicking = false;
@@ -35,6 +37,17 @@
     if (backToTop) backToTop.classList.toggle("show", window.scrollY > 600);
     if (heroVisual && !reduceMotion) {
       heroVisual.style.transform = "translateY(" + (window.scrollY * 0.08) + "px)";
+    }
+    if (!reduceMotion) {
+      // Sticky-hero feel: the whole hero gently scales down and fades as you scroll away.
+      var vh = window.innerHeight || 800;
+      var p = Math.min(window.scrollY / (vh * 0.9), 1);
+      if (heroGrid) {
+        heroGrid.style.transform = "scale(" + (1 - p * 0.06) + ")";
+        heroGrid.style.opacity = String(1 - p * 0.55);
+      }
+      // Aurora background drifts slower than the page (scroll parallax).
+      if (auroraEl) auroraEl.style.transform = "translateY(" + (window.scrollY * 0.12) + "px)";
     }
     scrollTicking = false;
   }
