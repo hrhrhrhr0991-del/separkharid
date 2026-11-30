@@ -33,7 +33,7 @@ const PORT = Number(process.env.PORT || 3000);
 const DATA_FILE = process.env.SEPARE_DATA_FILE || path.join(__dirname, "data.json");
 
 /* ---------------- Store (JSON file) ---------------- */
-let store = { orders: [], requests: [], seq: 1000, reqSeq: 1000 };
+let store = { orders: [], requests: [], sellers: [], seq: 1000, reqSeq: 1000 };
 function loadStore() {
   try {
     const raw = fs.readFileSync(DATA_FILE, "utf8");
@@ -42,11 +42,13 @@ function loadStore() {
       store = data;
       if (!Array.isArray(store.requests)) store.requests = [];
       if (!store.reqSeq) store.reqSeq = 1000;
+      if (!Array.isArray(store.sellers)) store.sellers = [];
+      store.sellers = store.sellers.map((s) => Engine.migrateLegacySeller(s));
     }
   } catch (e) {
     /* No data file yet (or unreadable): start empty. data.json is
        gitignored — it is runtime state, never committed. */
-    store = { orders: [], requests: [], seq: 1000, reqSeq: 1000 };
+    store = { orders: [], requests: [], sellers: [], seq: 1000, reqSeq: 1000 };
   }
 }
 function saveStore() {
@@ -62,11 +64,24 @@ function findRequest(code) {
   const c = String(code || "").trim().toUpperCase();
   return store.requests.find((r) => r.code === c) || null;
 }
+function findSellerByHandle(handle) {
+  const key = Engine.normalizeHandle(handle);
+  if (!key) return null;
+  return store.sellers.find((s) => s.handleKey === key) || null;
+}
+function publicSeller(seller) {
+  /* The full payout card is never exposed by the API — only the
+     masked form (e.g. 5022…8195) and the bank. */
+  return Engine.publicSeller(seller);
+}
 function publicOrder(order) {
   /* The ledger and risk are part of the public contract; the
-     idempotency key map is internal and is stripped from responses. */
+     idempotency key map is internal and is stripped from responses.
+     The seller's full payout card is never exposed either — only
+     the masked form (payoutCardMasked) and the bank. */
   const copy = Object.assign({}, order);
   delete copy.idempotencyKeys;
+  delete copy.payoutCard;
   return copy;
 }
 function publicRequest(req) {
@@ -124,18 +139,46 @@ async function handle(req, res) {
     return sendJson(res, 200, { ok: true, service: "separekharid-escrow", version: Engine.VERSION, mode: "demo — no real money" });
   }
 
+  /* POST /sellers — register a seller's payout card (Luhn + BIN checked by the engine). */
+  if (method === "POST" && parts.length === 1 && parts[0] === "sellers") {
+    const body = await readBody(req);
+    try {
+      const seller = Engine.registerSeller({
+        name: body.name,
+        instagramHandle: body.instagramHandle,
+        payoutCard: body.payoutCard,
+      });
+      store.sellers = store.sellers.filter((s) => s.handleKey !== seller.handleKey);
+      store.sellers.unshift(seller);
+      saveStore();
+      return sendJson(res, 201, publicSeller(seller));
+    } catch (err) { return engineErrorToHttp(res, err); }
+  }
+
+  /* GET /sellers/:handle — public seller record (masked payout card). */
+  if (method === "GET" && parts.length === 2 && parts[0] === "sellers") {
+    const seller = findSellerByHandle(parts[1]);
+    if (!seller) return sendError(res, 404, "NOT_FOUND", "seller not found");
+    return sendJson(res, 200, publicSeller(seller));
+  }
+
   /* POST /orders — create an order (status CREATED). */
   if (method === "POST" && parts.length === 1 && parts[0] === "orders") {
     const body = await readBody(req);
     try {
       store.seq += 1;
       const code = "SK-" + store.seq;
+      /* Link the registered payout card when the seller registered one. */
+      const reg = findSellerByHandle(body.seller) || findSellerByHandle(body.sellerHandle);
       const order = Engine.createOrder({
         code: code,
         seller: body.seller,
         product: body.product,
         price: body.price,
         sellerStats: body.sellerStats || {},
+        sellerId: reg ? reg.id : null,
+        sellerPayoutCard: reg ? reg.payoutCard : (body.sellerPayoutCard || null),
+        sellerBank: reg ? reg.payoutBank : (body.sellerBank || null),
       });
       store.orders.unshift(order);
       saveStore();
@@ -180,6 +223,12 @@ async function handle(req, res) {
     try {
       store.seq += 1;
       opts.orderCode = "SK-" + store.seq;
+      const reg = findSellerByHandle(request.sellerHandle);
+      if (reg) {
+        opts.sellerId = reg.id;
+        opts.sellerPayoutCard = reg.payoutCard;
+        opts.sellerBank = reg.payoutBank;
+      }
       const result = Engine.acceptRequest(request, opts);
       if (result.applied && result.order) store.orders.unshift(result.order);
       saveStore();
@@ -228,11 +277,15 @@ async function handle(req, res) {
       let result;
       if (action === "pay") {
         /* >>> GATEWAY INTEGRATION POINT (TODO) <<<
-           Real flow: create a payment with the licensed gateway,
-           verify its callback (signature + amount == order.total),
-           and only then call Engine.pay(). Right now the payment is
-           simulated: no bank, no gateway, no real money. */
-        result = Engine.pay(order, opts);
+           Real flow: the buyer transfers card-to-card to the escrow
+           card and submits the bank transfer reference (receiptRef).
+           The operator verifies the transfer in the bank app (amount
+           + order code + receipt reference) and only then calls
+           Engine.pay(). Right now the payment is simulated: no bank,
+           no gateway, no real money — but the receipt is still
+           required, because the manual flow cannot be verified
+           without it. */
+        result = Engine.pay(order, body.receiptRef, opts);
       } else if (action === "ship") {
         result = Engine.ship(order, body.tracking, opts);
       } else if (action === "deliver") {

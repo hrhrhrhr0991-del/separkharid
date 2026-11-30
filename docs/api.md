@@ -31,6 +31,10 @@ of applying the event twice.
   "total": 404000,
   "payout": 400000,
   "status": "PAID_HELD",
+  "receiptRef": "987654321",
+  "receiptAt": 1764500001000,
+  "payoutBank": "پاسارگاد",
+  "payoutCardMasked": "5022…0000",
   "tracking": "",
   "disputeReason": "",
   "risk": { "score": 35, "band": "MEDIUM", "reasons": ["NEW_SELLER"] },
@@ -52,6 +56,11 @@ States: `CREATED, PAID_HELD, SHIPPED, DELIVERED, RELEASED, DISPUTED,
 ARBITRATION, REFUNDED, EXPIRED, CANCELLED`.
 
 Request states: `REQUESTED, ACCEPTED, DECLINED, EXPIRED`.
+
+`receiptRef` is the bank transfer reference the buyer submits at
+payment (required, ≥6 digits); `payoutCardMasked` is the seller's
+registered payout card in masked form — the full card is never
+returned by the API (see `docs/algorithm.md` §10–§11).
 
 ## Request object
 
@@ -89,6 +98,27 @@ resulting order is paid.
 { "ok": true, "service": "separekharid-escrow", "version": "1.0.0", "mode": "demo — no real money" }
 ```
 
+### POST /sellers — register a seller's payout card
+
+Request:
+
+```json
+{ "name": "فروشگاه مدلینا", "instagramHandle": "@modelina", "payoutCard": "5022290000000000" }
+```
+
+Response: `201`, the seller object. The card is validated by the
+engine: exactly 16 digits and a passing Luhn check, otherwise
+`400 VALIDATION` (`NOT_16_DIGITS` / `LUHN_FAILED` / `EMPTY`). The
+bank is detected from the BIN (see `docs/algorithm.md` §10).
+Re-registering the same handle replaces the old card. The full
+card number is **never** returned by the API — only the masked
+form (`payoutCardMasked`, e.g. `5022…8195`) and the bank.
+
+### GET /sellers/:handle — get one seller
+
+Response: `200`, the seller object with the masked payout card
+and bank. Unknown handle: `404 NOT_FOUND`.
+
 ### POST /orders — create an order
 
 Request:
@@ -98,7 +128,10 @@ Request:
 ```
 
 Response: `201`, the order object (status `CREATED`, fee computed:
-1%, min 2,000 Toman, no cap).
+1%, min 2,000 Toman, no cap). When the seller has registered a
+payout card (matched by seller name/handle), the order is linked
+to it (`sellerId`, `payoutBank`, `payoutCardMasked`); settlement
+goes to that card. The full payout card is never in the response.
 
 ### GET /orders — list orders
 
@@ -111,11 +144,23 @@ before listing.
 Response: `200`, the order object. Due timeouts are applied first.
 Unknown code: `404 NOT_FOUND`.
 
-### POST /orders/:code/pay — buyer pays
+### POST /orders/:code/pay — buyer pays (receipt required)
 
-No body required. `CREATED → PAID_HELD`. The money is now held in
-escrow. (Demo server: simulated — see the gateway TODO in
-`server/index.js`.)
+Request:
+
+```json
+{ "receiptRef": "987654321" }
+```
+
+`CREATED → PAID_HELD`. The buyer has transferred card-to-card to
+the escrow card and submits the bank transfer reference
+(شماره پیگیری/ارجاع بانکی, at least 6 digits). **Without
+`receiptRef` the payment is rejected** (`400 VALIDATION`); with
+fewer than 6 digits it is also rejected. The reference is stored
+on the order (`receiptRef`, `receiptAt`) so the operator can match
+it against the bank statement — see `docs/operations.md` §2. The
+money is now held in escrow. (Demo server: simulated — see the
+gateway TODO in `server/index.js`.)
 
 ### POST /orders/:code/ship — seller ships
 

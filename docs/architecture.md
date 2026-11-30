@@ -104,6 +104,16 @@ and a segregated bank escrow account are connected, this card is
 the platform's designated receiving account — it does not by itself
 make the flow a licensed escrow service.
 
+## Day-to-day operations
+
+The manual card-to-card flow is run by the operator following
+`docs/operations.md`: verify each transfer in the bank app (amount
++ order code + receipt reference), confirm the order to
+`PAID_HELD`, check the tracking code, settle to the seller's
+registered payout card after release, keep every transfer receipt,
+and run the daily checklist. The manual flow is practical for a
+small volume; at scale it needs the licensed gateway (see below).
+
 ## Honest status
 
 The engine, API contract, database schema and server are complete

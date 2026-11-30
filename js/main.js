@@ -452,7 +452,7 @@
   function legacyStatus(status) {
     return Engine ? (Engine.LEGACY_STATUS[status] || "created") : status;
   }
-  var demoStore = { orders: [], requests: [], seq: 1000, reqSeq: 1000 };
+  var demoStore = { orders: [], requests: [], sellers: [], seq: 1000, reqSeq: 1000 };
   var demoFilter = "all";
   var demoCurrentCode = null;
   var demoCurrentRequestCode = null;
@@ -479,8 +479,11 @@
           demoStore.requests.forEach(function (r) { Engine.checkRequestTimeouts(r, Date.now()); });
         }
         if (!demoStore.reqSeq) demoStore.reqSeq = 1000;
+        /* Sellers were added later: older stored data has none. */
+        if (!Array.isArray(demoStore.sellers)) demoStore.sellers = [];
+        if (Engine) demoStore.sellers = demoStore.sellers.map(function (s) { return Engine.migrateLegacySeller(s); });
       }
-    } catch (e) { demoStore = { orders: [], requests: [], seq: 1000, reqSeq: 1000 }; }
+    } catch (e) { demoStore = { orders: [], requests: [], sellers: [], seq: 1000, reqSeq: 1000 }; }
   }
   function demoSave() {
     var s = demoStorage();
@@ -514,10 +517,16 @@
     if (!isFinite(price) || price < 0) price = 0;
     if (!Engine) return null;
     demoStore.seq += 1;
+    /* Link the order to the seller's registered payout card when
+       this seller registered one (matched by name). */
+    var reg = demoFindSellerByName(seller);
     var order = Engine.createOrder({
       code: "SK-" + demoStore.seq,
       seller: seller, product: product, price: price,
-      sellerStats: demoSellerStats(seller)
+      sellerStats: demoSellerStats(seller),
+      sellerId: reg ? reg.id : null,
+      sellerPayoutCard: reg ? reg.payoutCard : null,
+      sellerBank: reg ? reg.payoutBank : null
     });
     demoStore.orders.unshift(order);
     demoSave();
@@ -537,8 +546,8 @@
       return demoView(order);
     } catch (e) { return null; }
   }
-  function demoPay(code) {
-    return demoApply(code, function (o) { return Engine.pay(o, { now: Date.now(), actor: "buyer", idempotencyKey: "demo-pay-" + code + "-" + demoKeyCounter }); });
+  function demoPay(code, receiptRef) {
+    return demoApply(code, function (o) { return Engine.pay(o, receiptRef, { now: Date.now(), actor: "buyer", idempotencyKey: "demo-pay-" + code + "-" + demoKeyCounter }); });
   }
   function demoShip(code, tracking) {
     if (!tracking || !String(tracking).trim()) return null;
@@ -562,10 +571,45 @@
     return all.filter(function (o) { return legacyStatus(o.status) === filter; }).map(demoView);
   }
   function demoReset() {
-    demoStore = { orders: [], requests: [], seq: 1000, reqSeq: 1000 };
+    demoStore = { orders: [], requests: [], sellers: [], seq: 1000, reqSeq: 1000 };
     demoCurrentCode = null;
     demoCurrentRequestCode = null;
     demoSave();
+  }
+
+  /* ---------- Seller payout-card registration (demo API) ---------- */
+  /* Sellers register the card the settlement goes to. The full
+     number lives only in the demo store (localStorage); every
+     display uses the masked form from the engine. */
+  function demoFindSellerByName(name) {
+    var n = String(name || "").trim();
+    if (!n) return null;
+    for (var i = 0; i < demoStore.sellers.length; i++) {
+      if (demoStore.sellers[i].name === n) return demoStore.sellers[i];
+    }
+    return null;
+  }
+  function demoFindSellerByHandle(handle) {
+    if (!Engine) return null;
+    var key = Engine.normalizeHandle(handle);
+    if (!key) return null;
+    for (var i = 0; i < demoStore.sellers.length; i++) {
+      if (demoStore.sellers[i].handleKey === key) return demoStore.sellers[i];
+    }
+    return null;
+  }
+  function demoRegisterSeller(name, handle, payoutCard) {
+    if (!Engine) return null;
+    var seller = Engine.registerSeller({ name: name, instagramHandle: handle, payoutCard: payoutCard });
+    /* One record per handle: re-registering replaces the old card. */
+    demoStore.sellers = demoStore.sellers.filter(function (s) { return s.handleKey !== seller.handleKey; });
+    demoStore.sellers.unshift(seller);
+    demoSave();
+    return Engine.publicSeller(seller);
+  }
+  function demoListSellers() {
+    if (!Engine) return [];
+    return demoStore.sellers.map(function (s) { return Engine.publicSeller(s); });
   }
 
   /* ---------- Buyer-initiated requests (demo API over the engine) ---------- */
@@ -611,10 +655,16 @@
     try {
       demoKeyCounter += 1;
       demoStore.seq += 1;
+      /* The accepting seller's registered payout card (if any)
+         becomes the order's settlement card. */
+      var regSeller = demoFindSellerByHandle(req.sellerHandle);
       var res = Engine.acceptRequest(req, {
         now: Date.now(), actor: "seller",
         orderCode: "SK-" + demoStore.seq,
         sellerStats: demoSellerStats(req.sellerHandle),
+        sellerId: regSeller ? regSeller.id : null,
+        sellerPayoutCard: regSeller ? regSeller.payoutCard : null,
+        sellerBank: regSeller ? regSeller.payoutBank : null,
         idempotencyKey: "demo-accept-" + code + "-" + demoKeyCounter
       });
       if (res.applied && res.order) {
@@ -733,6 +783,19 @@
       trackingRow.hidden = !order.tracking;
       set("demoDetailTrackingCode", order.tracking);
     }
+    /* Bank transfer receipt (submitted by the buyer at payment) and
+       the seller's registered payout card (masked) the settlement
+       goes to. */
+    var receiptRow = document.getElementById("demoDetailReceipt");
+    if (receiptRow) {
+      receiptRow.hidden = !order.receiptRef;
+      set("demoDetailReceiptRef", order.receiptRef);
+    }
+    var payoutRow = document.getElementById("demoDetailPayout");
+    if (payoutRow) {
+      payoutRow.hidden = !order.payoutCardMasked;
+      set("demoDetailPayoutCard", order.payoutCardMasked + (order.payoutBank ? " (" + order.payoutBank + ")" : ""));
+    }
     /* Risk score (from the engine) and the audit ledger (last 3 entries). */
     var riskEl = document.getElementById("demoRiskLine");
     if (riskEl) {
@@ -778,7 +841,30 @@
       actions.appendChild(b);
     }
     if (order.status === "created") {
-      actionBtn("پرداخت (دمو) — " + toFa(order.total) + " تومان", "btn-primary", "pay");
+      /* Paying means: transfer card-to-card to the escrow card above,
+         then submit the bank transfer reference. Without a reference
+         the engine rejects the payment (see js/escrow-engine.js). */
+      var payWrap = document.createElement("div");
+      payWrap.style.cssText = "display:flex;gap:.5rem;flex-wrap:wrap;width:100%";
+      var receiptInput = document.createElement("input");
+      receiptInput.type = "text";
+      receiptInput.id = "demoReceiptInput";
+      receiptInput.placeholder = "شماره پیگیری/ارجاع بانکی واریز (حداقل ۶ رقم)";
+      receiptInput.style.cssText = "flex:1;min-width:200px;font-family:inherit;font-size:1rem;padding:.7rem 1rem;border:2px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(0,0,0,.32);color:#fff;min-height:48px";
+      receiptInput.setAttribute("dir", "ltr");
+      receiptInput.setAttribute("inputmode", "numeric");
+      var payBtn = document.createElement("button");
+      payBtn.type = "button";
+      payBtn.className = "btn btn-primary";
+      payBtn.textContent = "ثبت رسید و پرداخت — " + toFa(order.total) + " تومان";
+      payBtn.setAttribute("data-demo-action", "pay");
+      payWrap.appendChild(receiptInput);
+      payWrap.appendChild(payBtn);
+      actions.appendChild(payWrap);
+      var receiptNote = document.createElement("p");
+      receiptNote.className = "small-note";
+      receiptNote.textContent = "اول مبلغ را کارت‌به‌کارت به کارت سپرخرید بالا واریز کنید، بعد شماره پیگیری بانکی را اینجا ثبت کنید.";
+      actions.appendChild(receiptNote);
     } else if (order.status === "held") {
       var wrap = document.createElement("div");
       wrap.style.cssText = "display:flex;gap:.5rem;flex-wrap:wrap;width:100%";
@@ -802,7 +888,9 @@
     } else if (order.status === "released") {
       var done = document.createElement("p");
       done.className = "demo-msg";
-      done.textContent = "✅ پول به فروشنده آزاد شد — معامله کامل شد.";
+      done.textContent = order.payoutCardMasked
+        ? "✅ پول به کارت تسویه فروشنده (" + order.payoutCardMasked + ") آزاد شد — معامله کامل شد."
+        : "✅ پول به فروشنده آزاد شد — معامله کامل شد.";
       actions.appendChild(done);
     } else if (order.status === "refunded") {
       var refunded = document.createElement("p");
@@ -946,6 +1034,79 @@
     var latest = demoStore.requests[0];
     if (latest && latest.status === "REQUESTED") demoShowRequest(latest);
   }
+  /* ---------- Payout-card registration forms ----------
+     Shared by the demo seller panel (demoSellerRegForm) and the
+     seller-onboarding section (sellerRegisterForm). Live formatting
+     in groups of 4, bank name detected from the BIN, Luhn validation
+     on submit — all rules come from the engine. */
+  var CARD_FA_ERRORS = {
+    EMPTY: "شماره کارت را وارد کنید.",
+    NOT_16_DIGITS: "شماره کارت باید ۱۶ رقم باشد.",
+    LUHN_FAILED: "شماره کارت معتبر نیست — ارقام را بررسی کنید."
+  };
+  /* Refreshers for the "registered seller" lines: they must run
+     again after demoLoad() restores sellers from localStorage. */
+  var cardRegRefreshers = [];
+  function wireCardRegistration(ids) {
+    var form = document.getElementById(ids.form);
+    if (!form || !Engine) return;
+    var cardInput = document.getElementById(ids.card);
+    var bankEl = document.getElementById(ids.bank);
+    var msgEl = document.getElementById(ids.msg);
+    var currentEl = ids.current ? document.getElementById(ids.current) : null;
+    function showCurrent() {
+      if (!currentEl) return;
+      var list = demoListSellers();
+      if (list.length) {
+        var s = list[0];
+        currentEl.textContent = "فروشنده ثبت‌شده: " + s.name + " (" + s.instagramHandle + ") — کارت تسویه: " + s.payoutCardMasked + (s.payoutBank ? " (" + s.payoutBank + ")" : "");
+        currentEl.hidden = false;
+      } else { currentEl.hidden = true; }
+    }
+    showCurrent();
+    cardRegRefreshers.push(showCurrent);
+    if (cardInput) {
+      cardInput.addEventListener("input", function () {
+        var digits = Engine.normalizeCardDigits(cardInput.value).slice(0, 16);
+        cardInput.value = Engine.formatCard(digits);
+        var bank = Engine.detectBank(digits);
+        if (bankEl) bankEl.textContent = digits.length >= 6 ? (bank ? "بانک " + bank : "بانک ناشناخته — اگر شماره درست است، ادامه دهید") : "";
+        if (msgEl) { msgEl.textContent = ""; msgEl.classList.remove("error"); }
+      });
+    }
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var name = document.getElementById(ids.name).value;
+      var handle = document.getElementById(ids.handle).value;
+      var check = Engine.validateCard(cardInput ? cardInput.value : "");
+      if (!check.valid) {
+        if (msgEl) {
+          msgEl.textContent = CARD_FA_ERRORS[check.error] || "شماره کارت معتبر نیست.";
+          msgEl.classList.add("error");
+        }
+        return;
+      }
+      try {
+        var seller = demoRegisterSeller(name, handle, check.digits);
+        if (msgEl) {
+          msgEl.textContent = "✓ کارت تسویه ثبت شد — " + seller.payoutCardMasked + (seller.payoutBank ? " (بانک " + seller.payoutBank + ")" : "") + ". تسویه سفارش‌ها به این کارت انجام می‌شود.";
+          msgEl.classList.remove("error");
+        }
+        showCurrent();
+        /* Prefill the seller order form with the registered seller. */
+        var sellerNameInput = document.getElementById("demoSellerName");
+        if (sellerNameInput && !sellerNameInput.value) sellerNameInput.value = seller.name;
+      } catch (err) {
+        if (msgEl) {
+          msgEl.textContent = err && err.message ? err.message : "ثبت انجام نشد — اطلاعات را بررسی کنید.";
+          msgEl.classList.add("error");
+        }
+      }
+    });
+  }
+  wireCardRegistration({ form: "demoSellerRegForm", name: "demoRegName", handle: "demoRegHandle", card: "demoRegCard", bank: "demoRegBank", msg: "demoRegMsg", current: "demoRegCurrent" });
+  wireCardRegistration({ form: "sellerRegisterForm", name: "sellerRegName", handle: "sellerRegHandle", card: "sellerRegCard", bank: "sellerRegBank", msg: "sellerRegMsg", current: null });
+
   /* Copy settlement card number: digits are read from the page (never hardcoded here). */
   document.addEventListener("click", function (e) {
     var btn = e.target && e.target.closest ? e.target.closest(".copy-card-btn") : null;
@@ -988,8 +1149,18 @@
       var order = demoFind(demoCurrentCode);
       if (!order) return;
       if (action === "pay") {
-        demoPay(order.code);
-        demoSetMsg(demoBuyerMsg, "پرداخت (دمو) انجام شد — پول نزد سپرخرید امانت ماند.");
+        var receiptInput = document.getElementById("demoReceiptInput");
+        var receiptRef = receiptInput ? receiptInput.value : "";
+        if (!receiptRef || receiptRef.replace(/\D/g, "").length < 6) {
+          demoSetMsg(demoBuyerMsg, "شماره پیگیری/ارجاع بانکی را وارد کنید (حداقل ۶ رقم). بدون رسید، پرداخت ثبت نمی‌شود.", true);
+          return;
+        }
+        var paid = demoPay(order.code, receiptRef);
+        if (!paid) {
+          demoSetMsg(demoBuyerMsg, "پرداخت ثبت نشد — شماره پیگیری را بررسی کنید.", true);
+          return;
+        }
+        demoSetMsg(demoBuyerMsg, "رسید ثبت شد — در انتظار تایید واریز. پول نزد سپرخرید امانت ماند.");
       } else if (action === "ship") {
         var input = document.getElementById("demoTrackingInput");
         var tracking = input ? input.value : "";
@@ -1066,6 +1237,7 @@
   }
   demoLoad();
   demoRefresh();
+  cardRegRefreshers.forEach(function (fn) { fn(); });
 
   /* Test hook (used by the jsdom suite; harmless in the browser). */
   window.SepareKharid = {
@@ -1077,7 +1249,9 @@
       find: demoFind, open: demoOpenOrder, labels: DEMO_STATUS_LABELS, key: DEMO_KEY,
       createRequest: demoCreateRequest, acceptRequest: demoAcceptRequest,
       declineRequest: demoDeclineRequest, findRequest: demoFindRequest,
-      listRequests: demoListRequests, dmText: demoDmText, setRole: demoSetRole
+      listRequests: demoListRequests, dmText: demoDmText, setRole: demoSetRole,
+      registerSeller: demoRegisterSeller, listSellers: demoListSellers,
+      findSellerByHandle: demoFindSellerByHandle, findSellerByName: demoFindSellerByName
     }
   };
 

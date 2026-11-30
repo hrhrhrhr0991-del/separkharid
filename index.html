@@ -177,7 +177,7 @@
         <span class="step-num">۲</span>
         <span class="step-icon">💳</span>
         <h3>پرداخت امن خریدار</h3>
-        <p>خریدار با تومان و کارت‌به‌کارت به کارت امانی سپرخرید پرداخت می‌کند؛ پول نزد سپرخرید امانت می‌ماند، نه نزد فروشنده.</p>
+        <p>خریدار با تومان و کارت‌به‌کارت به کارت امانی سپرخرید پرداخت می‌کند و شماره پیگیری/ارجاع بانکی را ثبت می‌کند؛ سپرخرید واریز را با رسید تطبیق می‌دهد و بعد پول در امانت می‌ماند، نه نزد فروشنده.</p>
       </li>
       <li class="step reveal">
         <span class="step-num">۳</span>
@@ -344,7 +344,24 @@
         </div>
         <!-- Seller: create a payment link -->
         <div class="demo-panel" id="demoSellerPanel" hidden>
-          <h3>۱) فروشنده: ساخت لینک پرداخت</h3>
+          <h3>۱) فروشنده: ثبت کارت تسویه</h3>
+          <p class="small-note">اول کارت تسویه‌تان را ثبت کنید — تسویه سفارش‌ها به همین کارت انجام می‌شود.</p>
+          <form id="demoSellerRegForm" novalidate>
+            <label class="demo-field"><span>نام فروشنده / فروشگاه</span>
+              <input type="text" id="demoRegName" placeholder="مثلاً فروشگاه مدلینا" maxlength="60" required>
+            </label>
+            <label class="demo-field"><span>آیدی اینستاگرام</span>
+              <input type="text" id="demoRegHandle" placeholder="مثلاً @modelina" dir="ltr" maxlength="60" required>
+            </label>
+            <label class="demo-field"><span>شماره کارت تسویه (۱۶ رقم)</span>
+              <input type="text" id="demoRegCard" placeholder="۰۰۰۰ ۰۰۰۰ ۰۰۰۰ ۰۰۰۰" dir="ltr" inputmode="numeric" maxlength="19" autocomplete="off" required>
+            </label>
+            <p class="reg-bank-line" id="demoRegBank" role="status"></p>
+            <button type="submit" class="btn btn-primary">ثبت کارت تسویه</button>
+            <p class="reg-msg" id="demoRegMsg" role="status"></p>
+            <p class="demo-msg" id="demoRegCurrent" hidden></p>
+          </form>
+          <h3>۲) فروشنده: ساخت لینک پرداخت</h3>
           <form id="demoSellerForm">
             <label class="demo-field"><span>نام فروشنده</span>
               <input type="text" id="demoSellerName" placeholder="مثلاً فروشگاه مدلینا" maxlength="60" required>
@@ -387,6 +404,8 @@
                 <div><span>پرداختی شما</span><strong id="demoDetailTotal">—</strong></div>
               </div>
               <p class="demo-seller" id="demoDetailTracking" hidden>کد رهگیری: <strong dir="ltr" id="demoDetailTrackingCode">—</strong></p>
+              <p class="demo-seller" id="demoDetailReceipt" hidden>شماره پیگیری بانکی: <strong dir="ltr" id="demoDetailReceiptRef">—</strong></p>
+              <p class="demo-seller" id="demoDetailPayout" hidden>کارت تسویه فروشنده: <strong dir="ltr" id="demoDetailPayoutCard">—</strong></p>
               <p class="demo-risk" id="demoRiskLine" hidden></p>
               <div class="demo-ledger" id="demoLedgerBox" hidden>
                 <h5>سوابق سفارش (دفتر امانت)</h5>
@@ -547,6 +566,22 @@
           </li>
         </ol>
         <a href="#cta" class="btn btn-primary">ثبت‌نام فروشندگان در فهرست انتظار</a>
+        <form id="sellerRegisterForm" class="seller-reg reveal" novalidate>
+          <h3>ثبت کارت تسویه فروشنده</h3>
+          <p class="small-note">تسویه سفارش‌ها به همین کارت انجام می‌شود. شماره کارت شما فقط برای تسویه استفاده می‌شود و برای خریداران نمایش داده نمی‌شود.</p>
+          <label class="demo-field"><span>نام فروشنده / فروشگاه</span>
+            <input type="text" id="sellerRegName" placeholder="مثلاً فروشگاه مدلینا" maxlength="60" required>
+          </label>
+          <label class="demo-field"><span>آیدی اینستاگرام</span>
+            <input type="text" id="sellerRegHandle" placeholder="مثلاً @modelina" dir="ltr" maxlength="60" required>
+          </label>
+          <label class="demo-field"><span>شماره کارت تسویه (۱۶ رقم)</span>
+            <input type="text" id="sellerRegCard" placeholder="۰۰۰۰ ۰۰۰۰ ۰۰۰۰ ۰۰۰۰" dir="ltr" inputmode="numeric" maxlength="19" autocomplete="off" required>
+          </label>
+          <p class="reg-bank-line" id="sellerRegBank" role="status"></p>
+          <button type="submit" class="btn btn-primary">ثبت کارت تسویه</button>
+          <p class="reg-msg" id="sellerRegMsg" role="status"></p>
+        </form>
       </div>
       <article class="seller-card reveal" aria-label="نمونه پروفایل فروشنده">
         <p class="seller-card-tag">نمونه پروفایل (نمایشی)</p>

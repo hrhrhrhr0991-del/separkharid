@@ -182,3 +182,54 @@ REQUESTED ──ACCEPT──▶ ACCEPTED ──(creates order)──▶ order CR
   (`{ orders, requests, seq, reqSeq }`) under the same key
   (`separekharid_demo_orders_v1`); old data without `requests`
   loads with an empty request list.
+
+## 10. Sellers & payout cards
+
+A seller registers the card the settlement goes to — the flow
+says "settled to the seller's registered card", so registration
+is a real step, not a promise:
+
+- `registerSeller({ name, instagramHandle, payoutCard })` →
+  seller `SL-…` with `payoutCard` (digits), `payoutBank`
+  (detected from the BIN), `payoutCardMasked` (e.g. `5022…8195`).
+- Card validation (`validateCard`): the number must be exactly
+  16 digits (`NOT_16_DIGITS` otherwise) and pass the Luhn check
+  (`LUHN_FAILED` otherwise). An empty card is `EMPTY`.
+- Bank detection (`detectBank`): the first 6 digits (BIN) map to
+  the bank — 603799/610433 ملت، 621986 سامان، 622106 پارسیان،
+  627648 صادرات، 627353 تجارت، 603770 کشاورزی، 589210 سپه،
+  627412 اقتصاد نوین، 639346 سینا، 502229 پاسارگاد، 504706 شهر،
+  628023 مسکن، 505785 ایران زمین، 505759 دی، 606373 قرض‌الحسنه
+  مهر، 505416 گردشگری. An unknown BIN does not fail validation;
+  only the bank name is then unknown.
+- `maskCard(digits)` → first 4 + `…` + last 4. The full card is
+  never shown outside the operator's own record: `publicSeller()`
+  and the API strip it, and the demo shows only the masked form.
+- `createOrder({ …, sellerPayoutCard, sellerBank, sellerId })`:
+  the payout card is validated again at order creation, so an
+  order can never carry a bad card. `acceptRequest()` passes the
+  accepting seller's registered card through the same way.
+- Re-registering the same handle replaces the old card; past
+  settlements are unaffected.
+- `migrateLegacySeller()` fills `handleKey`, `payoutCardMasked`
+  and `payoutBank` on stored sellers.
+
+## 11. Payment receipt (pay requires a reference)
+
+Paying is not a click. The buyer transfers card-to-card to the
+escrow card and submits the bank transfer reference (شماره
+پیگیری/ارجاع بانکی):
+
+- `pay(order, receiptRef, opts)` / `transition(order, PAY,
+  { receiptRef })` — `receiptRef` is **required**. Missing →
+  `VALIDATION` ("receipt reference is required"); fewer than 6
+  digits in the reference → `VALIDATION` ("receipt reference must
+  contain at least 6 digits").
+- On success the order stores `receiptRef` + `receiptAt`, moves
+  to `PAID_HELD`, and the ledger entry carries the reference in
+  `meta.receiptRef`. The operator matches amount + order code +
+  receipt reference against the bank statement before confirming
+  the payment — see `docs/operations.md` (§2).
+- The demo's payment step asks for the reference after showing
+  the escrow card; the order detail shows it, and the success
+  message is «رسید ثبت شد — در انتظار تایید واریز».

@@ -44,6 +44,22 @@
  *   Seller payout = price (the fee is never taken from the seller).
  *   Refund (when upheld) = price + fee (the buyer's full payment).
  *
+ * SELLERS & PAYOUT CARDS
+ *   A seller registers a payout card (registerSeller): the card
+ *   number is validated (16 digits + Luhn check) and the bank is
+ *   detected from the BIN. Orders link to a registered seller and
+ *   settlement goes to that seller's payout card — the masked card
+ *   (e.g. 5022…8195) is shown on the order, never the full number
+ *   outside the operator's own record.
+ *
+ * PAYMENT RECEIPT
+ *   Paying is not a click: the buyer transfers card-to-card to the
+ *   escrow card and submits the bank transfer reference (شماره
+ *   پیگیری/ارجاع بانکی). The PAY transition REQUIRES receiptRef
+ *   (at least 6 digits); paying without it is rejected. The
+ *   reference is stored on the order so the operator can match it
+ *   against the bank statement before confirming the payment.
+ *
  * HONESTY NOTE
  *   This engine models the escrow *logic* completely and correctly,
  *   but it moves no real money. Real money movement needs a licensed
@@ -181,6 +197,138 @@
     return { price: price, fee: fee, total: price + fee, payout: price };
   }
 
+  /* ---------------- Cards: Luhn + bank detection ---------------- */
+  /* BIN → bank (Persian names). Six-digit prefixes of the major
+     Iranian banks. A card whose BIN is unknown is still accepted if
+     it passes Luhn — only the bank name is then unknown. */
+  var BANK_BINS = {
+    "603799": "ملت", "610433": "ملت",
+    "621986": "سامان",
+    "622106": "پارسیان",
+    "627648": "صادرات",
+    "627353": "تجارت",
+    "603770": "کشاورزی",
+    "589210": "سپه",
+    "627412": "اقتصاد نوین",
+    "639346": "سینا",
+    "502229": "پاسارگاد",
+    "504706": "شهر",
+    "628023": "مسکن",
+    "505785": "ایران زمین",
+    "505759": "دی",
+    "606373": "قرض‌الحسنه مهر",
+    "505416": "گردشگری"
+  };
+
+  function normalizeCardDigits(input) {
+    return String(input || "").replace(/\D/g, "");
+  }
+
+  /* Standard Luhn check over a digit string. */
+  function luhnCheck(digits) {
+    var d = normalizeCardDigits(digits);
+    if (!/^\d+$/.test(d)) return false;
+    var sum = 0, dbl = false;
+    for (var i = d.length - 1; i >= 0; i--) {
+      var n = d.charCodeAt(i) - 48;
+      if (dbl) { n *= 2; if (n > 9) n -= 9; }
+      sum += n;
+      dbl = !dbl;
+    }
+    return d.length > 0 && sum % 10 === 0;
+  }
+
+  /* Bank name from the first 6 digits, or null when unknown. */
+  function detectBank(digits) {
+    var d = normalizeCardDigits(digits);
+    if (d.length < 6) return null;
+    return BANK_BINS[d.slice(0, 6)] || null;
+  }
+
+  function formatCard(digits) {
+    var d = normalizeCardDigits(digits);
+    return d.replace(/(.{4})/g, "$1 ").trim();
+  }
+
+  /* Masked form for display: first 4 + … + last 4, e.g. 5022…8195. */
+  function maskCard(digits) {
+    var d = normalizeCardDigits(digits);
+    if (d.length < 8) return d;
+    return d.slice(0, 4) + "…" + d.slice(-4);
+  }
+
+  /**
+   * validateCard(input) → { valid, digits, bank, error }
+   * error is one of: null, "EMPTY", "NOT_16_DIGITS", "LUHN_FAILED".
+   * The bank is detected from the BIN when known; an unknown BIN
+   * does not fail validation — only the bank name is unknown.
+   */
+  function validateCard(input) {
+    var d = normalizeCardDigits(input);
+    if (!d) return { valid: false, digits: d, bank: null, error: "EMPTY" };
+    if (d.length !== 16) return { valid: false, digits: d, bank: detectBank(d), error: "NOT_16_DIGITS" };
+    if (!luhnCheck(d)) return { valid: false, digits: d, bank: detectBank(d), error: "LUHN_FAILED" };
+    return { valid: true, digits: d, bank: detectBank(d), error: null };
+  }
+
+  /* ---------------- Sellers: payout-card registration ---------------- */
+  /**
+   * registerSeller({ name, instagramHandle, payoutCard }) → seller.
+   * The payout card is validated (16 digits + Luhn) and the bank is
+   * detected from the BIN. The full card is kept only on the seller
+   * record (the operator's own record); public views mask it.
+   * Throws VALIDATION on a missing name/handle or an invalid card.
+   */
+  function registerSeller(input, opts) {
+    var now = (opts && opts.now) || Date.now();
+    input = input || {};
+    var name = String(input.name || "").trim();
+    var handle = String(input.instagramHandle || input.handle || "").trim();
+    if (!name) throw EngineError("VALIDATION", "seller name is required");
+    if (!handle) throw EngineError("VALIDATION", "instagram handle is required");
+    var check = validateCard(input.payoutCard);
+    if (check.error === "EMPTY") throw EngineError("VALIDATION", "payout card is required");
+    if (check.error === "NOT_16_DIGITS") throw EngineError("VALIDATION", "payout card must be 16 digits");
+    if (check.error === "LUHN_FAILED") throw EngineError("VALIDATION", "payout card failed the Luhn check");
+    var seller = {
+      id: input.id || ("SL-" + now),
+      code: input.code || input.id || ("SL-" + now),
+      name: name,
+      instagramHandle: handle,
+      handleKey: handle.replace(/^@/, "").toLowerCase(),
+      payoutCard: check.digits,
+      payoutBank: check.bank,
+      payoutCardMasked: maskCard(check.digits),
+      createdAt: now,
+      ledger: []
+    };
+    ledgerEntry(seller, "SELLER_REGISTERED", null, "REGISTERED", { now: now, actor: "seller", meta: { bank: check.bank, payoutCardMasked: seller.payoutCardMasked } });
+    return seller;
+  }
+
+  /* Public view of a seller: the full payout card is never exposed. */
+  function publicSeller(seller) {
+    if (!seller) return null;
+    var view = {};
+    for (var k in seller) { if (Object.prototype.hasOwnProperty.call(seller, k) && k !== "payoutCard") view[k] = seller[k]; }
+    view.payoutCard = undefined;
+    delete view.payoutCard;
+    return view;
+  }
+
+  function normalizeHandle(handle) {
+    return String(handle || "").trim().replace(/^@/, "").toLowerCase();
+  }
+
+  function migrateLegacySeller(old) {
+    if (!old || typeof old !== "object") throw EngineError("VALIDATION", "seller is required");
+    old.ledger = Array.isArray(old.ledger) ? old.ledger : [];
+    old.handleKey = old.handleKey || normalizeHandle(old.instagramHandle || old.handle || "");
+    old.payoutCardMasked = old.payoutCardMasked || (old.payoutCard ? maskCard(old.payoutCard) : null);
+    old.payoutBank = old.payoutBank || (old.payoutCard ? detectBank(old.payoutCard) : null);
+    return old;
+  }
+
   /* ---------------- Risk score ---------------- */
   /**
    * Risk score 0–100 for a seller, from their history.
@@ -291,17 +439,33 @@
     if (!seller) throw EngineError("VALIDATION", "seller is required");
     if (!product) throw EngineError("VALIDATION", "product is required");
     if (!isFiniteNumber(price) || price < 0) throw EngineError("VALIDATION", "price must be a non-negative number");
+    /* Optional link to a registered seller: the payout card is
+       validated here too, so an order can never carry a bad card. */
+    var payoutCard = null, payoutBank = null, payoutCardMasked = null;
+    if (input.sellerPayoutCard) {
+      var cardCheck = validateCard(input.sellerPayoutCard);
+      if (!cardCheck.valid) throw EngineError("VALIDATION", "seller payout card is invalid: " + (cardCheck.error || "unknown"));
+      payoutCard = cardCheck.digits;
+      payoutBank = input.sellerBank || cardCheck.bank;
+      payoutCardMasked = maskCard(payoutCard);
+    }
     var totals = calcTotals(price);
     var order = {
       id: input.id || input.code || ("SK-" + now),
       code: input.code || input.id || ("SK-" + now),
       seller: seller,
+      sellerId: input.sellerId || null,
+      payoutCard: payoutCard,
+      payoutBank: payoutBank,
+      payoutCardMasked: payoutCardMasked,
       product: product,
       price: totals.price,
       fee: totals.fee,
       total: totals.total,
       payout: totals.payout,
       status: STATES.CREATED,
+      receiptRef: null,
+      receiptAt: null,
       tracking: "",
       disputeReason: "",
       evidence: {},
@@ -357,6 +521,19 @@
     var meta = {};
 
     /* Per-event validation and side effects. */
+    if (event === EVENTS.PAY) {
+      /* Paying is not a click: the buyer transfers card-to-card to
+         the escrow card and submits the bank transfer reference.
+         Without a reference the operator cannot match the transfer,
+         so the payment is rejected. */
+      var ref = String(payload.receiptRef || "").trim();
+      var refDigits = ref.replace(/\D/g, "");
+      if (!ref) throw EngineError("VALIDATION", "receipt reference is required to record payment");
+      if (refDigits.length < 6) throw EngineError("VALIDATION", "receipt reference must contain at least 6 digits");
+      order.receiptRef = ref;
+      order.receiptAt = now;
+      meta.receiptRef = ref;
+    }
     if (event === EVENTS.SHIP) {
       var tracking = String(payload.tracking || "").trim();
       if (!tracking) throw EngineError("VALIDATION", "tracking code is required to ship");
@@ -406,8 +583,16 @@
     return { order: order, applied: true, duplicate: false, to: to };
   }
 
-  /* Convenience wrappers (same validation, same ledger). */
-  function pay(order, opts) { return transition(order, EVENTS.PAY, {}, opts); }
+  /* Convenience wrappers (same validation, same ledger).
+     pay(order, receiptRef, opts) — receiptRef is required; the
+     second argument may also be an opts object carrying receiptRef. */
+  function pay(order, receiptRef, opts) {
+    if (receiptRef && typeof receiptRef === "object") {
+      opts = receiptRef;
+      receiptRef = opts && opts.receiptRef;
+    }
+    return transition(order, EVENTS.PAY, { receiptRef: receiptRef }, opts);
+  }
   function ship(order, tracking, opts) { return transition(order, EVENTS.SHIP, { tracking: tracking }, opts); }
   function markDelivered(order, opts) { return transition(order, EVENTS.MARK_DELIVERED, {}, opts); }
   function confirm(order, opts) { return transition(order, EVENTS.CONFIRM, {}, opts); }
@@ -499,6 +684,10 @@
       old.idempotencyKeys = old.idempotencyKeys || {};
       old.evidence = old.evidence || {};
       old.risk = old.risk || riskScore({}, old.price || 0);
+      old.receiptRef = old.receiptRef || null;
+      old.receiptAt = old.receiptAt || null;
+      old.payoutCardMasked = old.payoutCardMasked || (old.payoutCard ? maskCard(old.payoutCard) : null);
+      old.payoutBank = old.payoutBank || (old.payoutCard ? detectBank(old.payoutCard) : null);
       return old;
     }
     var now = Date.now();
@@ -512,6 +701,11 @@
       total: old.total != null ? old.total : (old.price || 0) + calcFee(old.price || 0),
       payout: old.price || 0,
       status: LEGACY_TO_ENGINE[old.status] || STATES.CREATED,
+      receiptRef: old.receiptRef || null,
+      receiptAt: old.receiptAt || null,
+      payoutCard: old.payoutCard || null,
+      payoutBank: old.payoutBank || (old.payoutCard ? detectBank(old.payoutCard) : null),
+      payoutCardMasked: old.payoutCardMasked || (old.payoutCard ? maskCard(old.payoutCard) : null),
       tracking: old.tracking || "",
       disputeReason: old.disputeReason || "",
       evidence: old.evidence || {},
@@ -626,7 +820,10 @@
       seller: req.sellerHandle,
       product: req.product,
       price: req.price,
-      sellerStats: opts.sellerStats || {}
+      sellerStats: opts.sellerStats || {},
+      sellerPayoutCard: opts.sellerPayoutCard || null,
+      sellerBank: opts.sellerBank || null,
+      sellerId: opts.sellerId || null
     }, opts);
     order.requestCode = req.code;
     order.buyerName = req.buyerName;
@@ -709,6 +906,11 @@
     REQUEST_STATES: REQUEST_STATES, REQUEST_EVENTS: REQUEST_EVENTS,
     LEGACY_STATUS: LEGACY_STATUS, TRANSITIONS: TRANSITIONS,
     calcFee: calcFee, calcTotals: calcTotals,
+    luhnCheck: luhnCheck, detectBank: detectBank,
+    validateCard: validateCard, maskCard: maskCard, formatCard: formatCard,
+    normalizeCardDigits: normalizeCardDigits, normalizeHandle: normalizeHandle,
+    registerSeller: registerSeller, publicSeller: publicSeller,
+    migrateLegacySeller: migrateLegacySeller,
     createOrder: createOrder, transition: transition,
     createRequest: createRequest, acceptRequest: acceptRequest,
     declineRequest: declineRequest, checkRequestTimeouts: checkRequestTimeouts,
