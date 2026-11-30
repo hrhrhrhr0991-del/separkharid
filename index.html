@@ -19,12 +19,15 @@
 <meta name="twitter:title" content="سپرخرید | پرداخت امن خرید از اینستاگرام">
 <meta name="twitter:description" content="پول نزد ما می‌ماند تا کالا را تحویل بگیرید. فقط ۱٪ کارمزد؛ برای کالای ۴۰۰٬۰۰۰ تومانی فقط ۴٬۰۰۰ تومان.">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0B1F3A">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
 <div class="aurora" aria-hidden="true">
   <span class="orb orb-1"></span>
   <span class="orb orb-2"></span>
@@ -41,10 +44,10 @@
     </a>
     <nav class="main-nav" id="mainNav" aria-label="منوی اصلی">
       <a href="#how">چطور کار می‌کند؟</a>
+      <a href="#simulator">شبیه‌ساز</a>
       <a href="#calculator">محاسبه کارمزد</a>
       <a href="#features">ویژگی‌ها</a>
-      <a href="#audiences">خریدار / فروشنده</a>
-      <a href="#pricing">تعرفه‌ها</a>
+      <a href="#seller-onboarding">فروشنده شوید</a>
       <a href="#faq">سوالات متداول</a>
     </nav>
     <div class="header-actions">
@@ -193,6 +196,97 @@
   </div>
 </section>
 
+<!-- ESCROW SIMULATOR -->
+<section class="section" id="simulator">
+  <div class="container">
+    <h2 class="section-title reveal">شبیه‌ساز <span class="grad-text">پرداخت امن</span> را امتحان کنید</h2>
+    <p class="section-sub reveal">یک معامله را قدم‌به‌قدم تجربه کنید؛ بدون اینکه پول واقعی جابه‌جا شود</p>
+    <div class="simulator reveal">
+      <div class="sim-head">
+        <label for="simPrice" class="calc-label">مبلغ کالا (تومان)</label>
+        <input type="number" id="simPrice" class="calc-input sim-input" min="0" step="1000" value="400000" inputmode="numeric">
+        <div class="sim-quick">
+          <button type="button" data-sim-amount="100000">۱۰۰٬۰۰۰</button>
+          <button type="button" data-sim-amount="400000" class="active">۴۰۰٬۰۰۰</button>
+          <button type="button" data-sim-amount="1000000">۱٬۰۰۰٬۰۰۰</button>
+          <button type="button" data-sim-amount="5000000">۵٬۰۰۰٬۰۰۰</button>
+        </div>
+      </div>
+      <div class="sim-money">
+        <div class="sim-money-item"><span>مبلغ کالا</span><strong id="simAmount">۴۰۰٬۰۰۰ تومان</strong></div>
+        <div class="sim-money-item"><span>کارمزد (۱٪)</span><strong id="simFee" class="accent">۴٬۰۰۰ تومان</strong></div>
+        <div class="sim-money-item"><span>پرداختی خریدار</span><strong id="simTotal">۴۰۴٬۰۰۰ تومان</strong></div>
+        <div class="sim-money-item"><span>دریافتی فروشنده</span><strong id="simPayout">۴۰۰٬۰۰۰ تومان</strong></div>
+      </div>
+      <div class="sim-progress" aria-hidden="true"><span id="simProgressFill"></span></div>
+      <ol class="sim-steps" id="simSteps">
+        <li class="sim-step active" data-step="1">
+          <span class="sim-step-num">۱</span>
+          <h3>ساخت لینک پرداخت</h3>
+          <p>فروشنده لینک پرداخت امن می‌سازد و در دایرکت اینستاگرام می‌فرستد.</p>
+        </li>
+        <li class="sim-step" data-step="2">
+          <span class="sim-step-num">۲</span>
+          <h3>پرداخت خریدار</h3>
+          <p>خریدار <strong id="simStepTotal">۴۰۴٬۰۰۰ تومان</strong> می‌پردازد؛ پول نزد سپرخرید امانت می‌ماند، نه نزد فروشنده.</p>
+        </li>
+        <li class="sim-step" data-step="3">
+          <span class="sim-step-num">۳</span>
+          <h3>ارسال با کد رهگیری</h3>
+          <p>فروشنده کالا را ارسال می‌کند و کد رهگیری <span dir="ltr">۱۲۳۴۵۶۷۸۹۰۱</span> را ثبت می‌کند.</p>
+        </li>
+        <li class="sim-step" data-step="4">
+          <span class="sim-step-num">۴</span>
+          <h3>تحویل و بازبینی ۷۲ ساعته</h3>
+          <p>خریدار کالا را تحویل می‌گیرد و ۷۲ ساعت فرصت بررسی دارد.</p>
+        </li>
+        <li class="sim-step" data-step="5">
+          <span class="sim-step-num">۵</span>
+          <h3>آزادسازی پول</h3>
+          <p>با تایید خریدار، <strong id="simStepPayout">۴۰۰٬۰۰۰ تومان</strong> به فروشنده واریز می‌شود.</p>
+        </li>
+      </ol>
+      <p class="sim-status" id="simStatus" role="status">قدم ۱ از ۵ — لینک پرداخت ساخته شد. برای ادامه، «قدم بعد» را بزنید.</p>
+      <div class="sim-dispute" id="simDispute" hidden>
+        <h3>⚖️ اعتراض خریدار ثبت شد</h3>
+        <p>خریدار با مدرک (عکس و فیلم) اعتراض کرده است: کالا با توضیحات فروشنده مغایرت دارد. داوری سپرخرید مدارک هر دو طرف را بررسی می‌کند.</p>
+        <p>در صورت وارد بودن اعتراض، <strong id="simRefund">۴۰۴٬۰۰۰ تومان</strong> (مبلغ کالا + کارمزد) کامل به خریدار برمی‌گردد و فروشنده هیچ مبلغی دریافت نمی‌کند.</p>
+        <button type="button" class="btn btn-ghost btn-sm" id="simDisputeBack">بازگشت به شبیه‌ساز</button>
+      </div>
+      <div class="sim-controls">
+        <button type="button" class="btn btn-primary" id="simNext">قدم بعد ←</button>
+        <button type="button" class="btn btn-ghost" id="simReset">شروع دوباره</button>
+        <button type="button" class="btn btn-ghost sim-dispute-btn" id="simDisputeBtn">ثبت اعتراض (شاخه اختلاف)</button>
+      </div>
+      <p class="small-note">این شبیه‌ساز فقط نمایشی است؛ هیچ پول واقعی جابه‌جا نمی‌شود و هیچ سفارشی ثبت نمی‌گردد.</p>
+    </div>
+  </div>
+</section>
+
+<!-- LIVE TRACKING DEMO -->
+<section class="section section-alt" id="tracking">
+  <div class="container">
+    <h2 class="section-title reveal">رهگیری <span class="grad-text">زنده</span> سفارش</h2>
+    <p class="section-sub reveal">روی هر مرحله بزنید تا وضعیت سفارش را ببینید؛ یا «پخش خودکار» را بزنید</p>
+    <div class="tracking reveal">
+      <div class="tracking-head">
+        <div><span class="tracking-label">کد رهگیری</span><strong dir="ltr" class="tracking-code">12345678901</strong></div>
+        <div><span class="tracking-label">وضعیت فعلی</span><strong id="trackingStatus">ثبت سفارش</strong></div>
+        <button type="button" class="btn btn-primary btn-sm" id="trackingPlay">▶ پخش خودکار</button>
+      </div>
+      <ol class="tracking-timeline" id="trackingTimeline">
+        <li class="tracking-node active done" data-node="0"><span class="node-dot">✓</span><h3>ثبت سفارش</h3><p>سفارش شما ثبت شد</p></li>
+        <li class="tracking-node" data-node="1"><span class="node-dot">۲</span><h3>پرداخت و امانت پول</h3><p>پول نزد سپرخرید امانت ماند</p></li>
+        <li class="tracking-node" data-node="2"><span class="node-dot">۳</span><h3>ارسال شد</h3><p>فروشنده کالا را پست کرد</p></li>
+        <li class="tracking-node" data-node="3"><span class="node-dot">۴</span><h3>در حال تحویل</h3><p>مرسوله در مسیر شماست</p></li>
+        <li class="tracking-node" data-node="4"><span class="node-dot">۵</span><h3>تحویل شد</h3><p>کالا به دست شما رسید</p></li>
+        <li class="tracking-node" data-node="5"><span class="node-dot">۶</span><h3>پول آزاد شد</h3><p>مبلغ به فروشنده واریز شد</p></li>
+      </ol>
+      <p class="small-note">این رهگیری نمایشی است و کد رهگیری بالا، یک کد نمونه است.</p>
+    </div>
+  </div>
+</section>
+
 <!-- FEATURES -->
 <section class="section" id="features">
   <div class="container">
@@ -239,6 +333,55 @@
         <li>بعد از تایید تحویل، تسویه سریع تومانی دریافت کنید</li>
         <li>اختلاف‌ها با داوری و مدرک حل می‌شود، نه با دعوا در دایرکت</li>
       </ul>
+    </div>
+  </div>
+</section>
+
+<!-- SELLER ONBOARDING -->
+<section class="section" id="seller-onboarding">
+  <div class="container">
+    <h2 class="section-title reveal">فروشنده شوید؛ در <span class="grad-text">۳ قدم</span></h2>
+    <p class="section-sub reveal">بدون هزینه برای فروشنده؛ اعتماد مشتری را بخرید و بیشتر بفروشید</p>
+    <div class="seller-grid">
+      <div class="seller-steps">
+        <ol class="steps steps-3">
+          <li class="step reveal">
+            <span class="step-num">۱</span>
+            <span class="step-icon">🪪</span>
+            <h3>احراز هویت کنید</h3>
+            <p>هویت و پیج‌تان را تایید کنید و نشان اعتماد بگیرید؛ رایگان است.</p>
+          </li>
+          <li class="step reveal">
+            <span class="step-num">۲</span>
+            <span class="step-icon">🔗</span>
+            <h3>لینک پرداخت بسازید</h3>
+            <p>در یک دقیقه برای هر کالا لینک پرداخت امن بسازید و در دایرکت بفرستید.</p>
+          </li>
+          <li class="step reveal">
+            <span class="step-num">۳</span>
+            <span class="step-icon">💸</span>
+            <h3>پول‌تان را بگیرید</h3>
+            <p>بعد از تایید تحویل، مبلغ کالا سریع و با تومان به شما تسویه می‌شود.</p>
+          </li>
+        </ol>
+        <a href="#cta" class="btn btn-primary">ثبت‌نام فروشندگان در فهرست انتظار</a>
+      </div>
+      <article class="seller-card reveal" aria-label="نمونه پروفایل فروشنده">
+        <p class="seller-card-tag">نمونه پروفایل (نمایشی)</p>
+        <div class="seller-card-head">
+          <span class="seller-avatar" aria-hidden="true">م</span>
+          <div>
+            <h3>مدلینا | پوشاک <span class="verified-badge" title="فروشنده احراز هویت‌شده">✓ تاییدشده</span></h3>
+            <p dir="ltr" class="seller-handle">@modelina.shop</p>
+          </div>
+        </div>
+        <div class="seller-stats">
+          <div><strong>۴٫۸ از ۵</strong><span>امتیاز خریداران</span></div>
+          <div><strong>۳۴۰</strong><span>سفارش موفق</span></div>
+          <div><strong>۱٪</strong><span>نرخ اختلاف</span></div>
+        </div>
+        <p class="seller-card-note">خریداران پیش از پرداخت، نشان اعتماد، امتیاز و نرخ اختلاف هر فروشنده را می‌بینند.</p>
+      </article>
     </div>
   </div>
 </section>
@@ -329,6 +472,30 @@
   </div>
 </section>
 
+<!-- WHY ESCROW: CARD-TO-CARD VS SEPAREKHARID -->
+<section class="section" id="compare-escrow">
+  <div class="container">
+    <h2 class="section-title reveal">کارت‌به‌کارت در برابر <span class="grad-text">سپرخرید</span></h2>
+    <p class="section-sub reveal">چرا پول‌تان را مستقیم به شماره کارت ناشناس نفرستید؟</p>
+    <div class="table-wrap reveal">
+      <table class="compare-table">
+        <thead>
+          <tr><th>مورد</th><th>کارت‌به‌کارت</th><th>سپرخرید</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>پول کجاست؟</strong></td><td>مستقیم نزد فروشنده</td><td>نزد سپرخرید امانت می‌ماند</td></tr>
+          <tr><td><strong>اگر کالا نرسد</strong></td><td>پول‌تان برنمی‌گردد</td><td>با اعتراض وارد، پول برمی‌گردد</td></tr>
+          <tr><td><strong>اگر کالا تقلبی باشد</strong></td><td>هیچ مرجعی نیست</td><td>داوری با مدرک انجام می‌شود</td></tr>
+          <tr><td><strong>مهلت بازبینی</strong></td><td>ندارد</td><td>۷۲ ساعت</td></tr>
+          <tr><td><strong>هویت فروشنده</strong></td><td>نامشخص</td><td>احراز هویت‌شده + نشان اعتماد</td></tr>
+          <tr><td><strong>رهگیری سفارش</strong></td><td>ندارد</td><td>زنده، با کد رهگیری</td></tr>
+          <tr><td><strong>هزینه خریدار</strong></td><td>صفر — اما بدون تضمین</td><td>فقط ۱٪، حداقل ۲٬۰۰۰ تومان</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
 <!-- FAQ -->
 <section class="section section-alt" id="faq">
   <div class="container faq-wrap">
@@ -365,6 +532,22 @@
       <div class="faq-item">
         <button class="faq-q" aria-expanded="false">اختلاف بین خریدار و فروشنده چطور حل می‌شود؟</button>
         <div class="faq-a"><p>هر دو طرف مدارکشان (عکس، فیلم، کد رهگیری، گفت‌وگو) را ارائه می‌کنند و داوری سپرخرید بر اساس مدرک تصمیم می‌گیرد؛ نتیجه یا آزادسازی پول به فروشنده است یا بازگشت آن به خریدار.</p></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" aria-expanded="false">اگر کالا تقلبی یا متفاوت با توضیحات فروشنده بود چه می‌شود؟</button>
+        <div class="faq-a"><p>در مهلت ۷۲ ساعته بازبینی، با عکس و فیلم اعتراض ثبت کنید. اگر داوری مغایرت را وارد بداند، مبلغ کامل معامله — یعنی مبلغ کالا + کارمزد — به شما برمی‌گردد.</p></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" aria-expanded="false">هزینه برگشت کالا با کیست؟</button>
+        <div class="faq-a"><p>اگر کالا معیوب، تقلبی یا مغایر با توضیحات باشد و اعتراض وارد تشخیص داده شود، هزینه برگشت با فروشنده است. اگر فقط نظرتان عوض شده باشد، هزینه برگشت با خودتان است.</p></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" aria-expanded="false">اطلاعات کارت بانکی من امن است؟</button>
+        <div class="faq-a"><p>بله؛ پرداخت فقط از درگاه امن بانکی انجام می‌شود و شماره کارت و اطلاعات پرداخت شما نزد سپرخرید ذخیره نمی‌شود. هرگز از طریق لینک‌های ناشناس در دایرکت یا کارت‌به‌کارت پرداخت نکنید.</p></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" aria-expanded="false">اگر خریدار تحویل کالا را تایید نکند چه می‌شود؟</button>
+        <div class="faq-a"><p>اگر خریدار تا ۷۲ ساعت بعد از تحویل، نه تایید کند و نه اعتراض ثبت کند، پول به‌صورت خودکار به فروشنده آزاد می‌شود؛ پس فروشنده به‌خاطر سکوت خریدار متضرر نمی‌شود.</p></div>
       </div>
     </div>
   </div>
@@ -417,6 +600,7 @@
   </div>
 </footer>
 
+<button type="button" class="back-to-top" id="backToTop" aria-label="بازگشت به بالای صفحه" title="بازگشت به بالا">↑</button>
 <script src="js/main.js"></script>
 </body>
 </html>

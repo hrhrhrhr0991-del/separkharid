@@ -22,12 +22,26 @@
   function mqMatches(q) { return (typeof window.matchMedia === "function") ? window.matchMedia(q).matches : false; }
   var reduceMotion = mqMatches("(prefers-reduced-motion: reduce)");
   var scrollTicking = false;
+  var scrollProgress = document.getElementById("scrollProgress");
+  var backToTop = document.getElementById("backToTop");
   function onScroll() {
     header.classList.toggle("scrolled", window.scrollY > 10);
+    if (scrollProgress) {
+      var doc = document.documentElement;
+      var max = doc.scrollHeight - window.innerHeight;
+      var pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
+      scrollProgress.style.width = pct + "%";
+    }
+    if (backToTop) backToTop.classList.toggle("show", window.scrollY > 600);
     if (heroVisual && !reduceMotion) {
       heroVisual.style.transform = "translateY(" + (window.scrollY * 0.08) + "px)";
     }
     scrollTicking = false;
+  }
+  if (backToTop) {
+    backToTop.addEventListener("click", function () {
+      window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+    });
   }
   window.addEventListener("scroll", function () {
     if (!scrollTicking) {
@@ -211,6 +225,140 @@
     });
   });
   updateCalculator();
+
+  /* ---------- Escrow simulator (step-through demo + dispute branch) ---------- */
+  var SIM_MESSAGES = [
+    "قدم ۱ از ۵ — لینک پرداخت ساخته شد. برای ادامه، «قدم بعد» را بزنید.",
+    "قدم ۲ از ۵ — خریدار پرداخت کرد؛ پول نزد سپرخرید امانت ماند.",
+    "قدم ۳ از ۵ — فروشنده کالا را ارسال کرد و کد رهگیری ثبت شد.",
+    "قدم ۴ از ۵ — کالا تحویل شد؛ ۷۲ ساعت مهلت بازبینی شروع شد.",
+    "قدم ۵ از ۵ — تایید شد! پول به فروشنده آزاد شد. معامله کامل شد ✅"
+  ];
+  var simPrice = document.getElementById("simPrice");
+  var simStepsEl = document.getElementById("simSteps");
+  var simStatus = document.getElementById("simStatus");
+  var simDisputeBox = document.getElementById("simDispute");
+  var simNext = document.getElementById("simNext");
+  var simReset = document.getElementById("simReset");
+  var simDisputeBtn = document.getElementById("simDisputeBtn");
+  var simDisputeBack = document.getElementById("simDisputeBack");
+  var simFill = document.getElementById("simProgressFill");
+  var simCurrent = 1;
+  var simDisputed = false;
+
+  function simAmounts() {
+    var amount = parseInt(simPrice.value, 10);
+    if (!isFinite(amount) || amount < 0) amount = 0;
+    var fee = calcFee(amount);
+    return { amount: amount, fee: fee, total: amount + fee, payout: amount };
+  }
+  function renderSimulator() {
+    var v = simAmounts();
+    var set = function (id, txt) { var el = document.getElementById(id); if (el) el.textContent = txt; };
+    set("simAmount", toFa(v.amount) + " تومان");
+    set("simFee", toFa(v.fee) + " تومان");
+    set("simTotal", toFa(v.total) + " تومان");
+    set("simPayout", toFa(v.payout) + " تومان");
+    set("simStepTotal", toFa(v.total) + " تومان");
+    set("simStepPayout", toFa(v.payout) + " تومان");
+    set("simRefund", toFa(v.total) + " تومان");
+    if (simFill) simFill.style.width = (simCurrent / 5 * 100) + "%";
+    if (simStepsEl) {
+      simStepsEl.querySelectorAll(".sim-step").forEach(function (step) {
+        var n = parseInt(step.getAttribute("data-step"), 10);
+        step.classList.toggle("active", n === simCurrent && !simDisputed);
+        step.classList.toggle("done", n < simCurrent && !simDisputed);
+      });
+    }
+    if (simStatus) {
+      simStatus.textContent = simDisputed
+        ? "اعتراض ثبت شد — معامله متوقف است تا داوری تصمیم بگیرد."
+        : SIM_MESSAGES[simCurrent - 1];
+    }
+    if (simNext) simNext.textContent = simCurrent >= 5 ? "معامله کامل شد ✅" : "قدم بعد ←";
+    if (simNext) simNext.disabled = simCurrent >= 5 || simDisputed;
+  }
+  function simResetAll() {
+    simCurrent = 1;
+    simDisputed = false;
+    if (simDisputeBox) simDisputeBox.hidden = true;
+    if (simStepsEl) simStepsEl.hidden = false;
+    renderSimulator();
+  }
+  if (simPrice) {
+    simPrice.addEventListener("input", function () {
+      document.querySelectorAll("[data-sim-amount]").forEach(function (b) { b.classList.remove("active"); });
+      renderSimulator();
+    });
+    document.querySelectorAll("[data-sim-amount]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        document.querySelectorAll("[data-sim-amount]").forEach(function (b) { b.classList.remove("active"); });
+        btn.classList.add("active");
+        simPrice.value = btn.getAttribute("data-sim-amount");
+        renderSimulator();
+      });
+    });
+  }
+  if (simNext) simNext.addEventListener("click", function () {
+    if (simCurrent < 5 && !simDisputed) { simCurrent += 1; renderSimulator(); }
+  });
+  if (simReset) simReset.addEventListener("click", simResetAll);
+  if (simDisputeBtn) simDisputeBtn.addEventListener("click", function () {
+    simDisputed = true;
+    if (simDisputeBox) simDisputeBox.hidden = false;
+    renderSimulator();
+  });
+  if (simDisputeBack) simDisputeBack.addEventListener("click", simResetAll);
+  if (simPrice) renderSimulator();
+
+  /* ---------- Live tracking demo timeline ---------- */
+  var TRACKING_LABELS = ["ثبت سفارش", "پرداخت و امانت پول", "ارسال شد", "در حال تحویل", "تحویل شد", "پول آزاد شد"];
+  var trackingTimeline = document.getElementById("trackingTimeline");
+  var trackingStatus = document.getElementById("trackingStatus");
+  var trackingPlay = document.getElementById("trackingPlay");
+  var trackingCurrent = 0;
+  var trackingTimer = null;
+  function renderTracking() {
+    if (!trackingTimeline) return;
+    trackingTimeline.querySelectorAll(".tracking-node").forEach(function (node) {
+      var n = parseInt(node.getAttribute("data-node"), 10);
+      node.classList.toggle("done", n < trackingCurrent);
+      node.classList.toggle("active", n === trackingCurrent);
+      var dot = node.querySelector(".node-dot");
+      if (dot) dot.textContent = n < trackingCurrent ? "✓" : String(n + 1);
+    });
+    if (trackingStatus) trackingStatus.textContent = TRACKING_LABELS[trackingCurrent];
+    if (trackingPlay) trackingPlay.textContent = trackingTimer ? "⏸ توقف" : "▶ پخش خودکار";
+  }
+  function trackingStop() {
+    if (trackingTimer) { clearInterval(trackingTimer); trackingTimer = null; }
+    renderTracking();
+  }
+  if (trackingTimeline) {
+    trackingTimeline.querySelectorAll(".tracking-node").forEach(function (node) {
+      node.addEventListener("click", function () {
+        trackingStop();
+        trackingCurrent = parseInt(node.getAttribute("data-node"), 10);
+        renderTracking();
+      });
+    });
+  }
+  if (trackingPlay) {
+    trackingPlay.addEventListener("click", function () {
+      if (trackingTimer) { trackingStop(); return; }
+      if (trackingCurrent >= TRACKING_LABELS.length - 1) trackingCurrent = 0;
+      trackingTimer = setInterval(function () {
+        if (trackingCurrent >= TRACKING_LABELS.length - 1) { trackingStop(); return; }
+        trackingCurrent += 1;
+        renderTracking();
+      }, 900);
+      renderTracking();
+    });
+  }
+  if (trackingTimeline) renderTracking();
+
+  /* Test hook (used by the jsdom suite; harmless in the browser). */
+  window.SepareKharid = { calcFee: calcFee, toFa: toFa };
 
   /* ---------- FAQ accordion ---------- */
   document.querySelectorAll(".faq-item").forEach(function (item) {
