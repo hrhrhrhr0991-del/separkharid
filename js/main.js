@@ -370,8 +370,416 @@
   }
   if (trackingTimeline) renderTracking();
 
+  /* ---------- Mobile sticky CTA bar (dismissible, ≤900px) ---------- */
+  var mobileCta = document.getElementById("mobileCta");
+  var mobileCtaClose = document.getElementById("mobileCtaClose");
+  var ctaDismissed = false;
+  try { ctaDismissed = window.localStorage.getItem("separekharid_cta_dismissed") === "1"; } catch (e) { /* storage unavailable */ }
+  function maybeShowMobileCta() {
+    if (!mobileCta || ctaDismissed) return;
+    var show = window.innerWidth <= 900 && window.scrollY > 500;
+    mobileCta.classList.toggle("show", show);
+    document.body.classList.toggle("has-mobile-cta", show);
+  }
+  if (mobileCtaClose) {
+    mobileCtaClose.addEventListener("click", function () {
+      ctaDismissed = true;
+      try { window.localStorage.setItem("separekharid_cta_dismissed", "1"); } catch (e) { /* ignore */ }
+      if (mobileCta) mobileCta.classList.remove("show");
+      document.body.classList.remove("has-mobile-cta");
+    });
+  }
+  window.addEventListener("scroll", function () { maybeShowMobileCta(); }, { passive: true });
+  window.addEventListener("resize", function () { maybeShowMobileCta(); });
+  maybeShowMobileCta();
+
+  /* ---------- Live demo app (full escrow flow, localStorage) ---------- */
+  var DEMO_KEY = "separekharid_demo_orders_v1";
+  var DEMO_STATUS_LABELS = {
+    created: "در انتظار پرداخت",
+    held: "پول در امانت",
+    shipped: "ارسال‌شده",
+    released: "پول آزاد شد",
+    disputed: "در داوری",
+    refunded: "بازپرداخت شد"
+  };
+  var demoStore = { orders: [], seq: 1000 };
+  var demoFilter = "all";
+  var demoCurrentCode = null;
+  function demoStorage() {
+    try { return window.localStorage; } catch (e) { return null; }
+  }
+  function demoLoad() {
+    var s = demoStorage();
+    if (!s) return;
+    try {
+      var raw = s.getItem(DEMO_KEY);
+      if (!raw) return;
+      var data = JSON.parse(raw);
+      if (data && Array.isArray(data.orders)) demoStore = data;
+    } catch (e) { demoStore = { orders: [], seq: 1000 }; }
+  }
+  function demoSave() {
+    var s = demoStorage();
+    if (!s) return;
+    try { s.setItem(DEMO_KEY, JSON.stringify(demoStore)); } catch (e) { /* storage full/unavailable */ }
+  }
+  function demoFind(code) {
+    if (!code) return null;
+    code = String(code).trim().toUpperCase();
+    for (var i = 0; i < demoStore.orders.length; i++) {
+      if (demoStore.orders[i].code === code) return demoStore.orders[i];
+    }
+    return null;
+  }
+  function demoCreate(seller, product, price) {
+    price = parseInt(price, 10);
+    if (!isFinite(price) || price < 0) price = 0;
+    demoStore.seq += 1;
+    var fee = calcFee(price);
+    var order = {
+      code: "SK-" + demoStore.seq,
+      seller: String(seller || "").trim() || "فروشنده نمونه",
+      product: String(product || "").trim() || "کالا",
+      price: price, fee: fee, total: price + fee,
+      status: "created", tracking: "", disputeReason: "",
+      createdAt: Date.now()
+    };
+    demoStore.orders.unshift(order);
+    demoSave();
+    return order;
+  }
+  function demoTransition(code, next, extra) {
+    var order = demoFind(code);
+    if (!order) return null;
+    var allowed = {
+      created: ["held"],
+      held: ["shipped"],
+      shipped: ["released", "disputed"],
+      disputed: ["refunded"],
+      released: [], refunded: []
+    };
+    if (allowed[order.status].indexOf(next) === -1) return null;
+    order.status = next;
+    if (extra) {
+      if (extra.tracking) order.tracking = String(extra.tracking).trim();
+      if (extra.disputeReason) order.disputeReason = String(extra.disputeReason);
+    }
+    demoSave();
+    return order;
+  }
+  function demoPay(code) { return demoTransition(code, "held"); }
+  function demoShip(code, tracking) {
+    if (!tracking || !String(tracking).trim()) return null;
+    return demoTransition(code, "shipped", { tracking: tracking });
+  }
+  function demoConfirm(code) { return demoTransition(code, "released"); }
+  function demoDispute(code, reason) { return demoTransition(code, "disputed", { disputeReason: reason || "کالا به دستم نرسید" }); }
+  function demoRefund(code) { return demoTransition(code, "refunded"); }
+  function demoList(filter) {
+    if (!filter || filter === "all") return demoStore.orders.slice();
+    return demoStore.orders.filter(function (o) { return o.status === filter; });
+  }
+  function demoReset() {
+    demoStore = { orders: [], seq: 1000 };
+    demoCurrentCode = null;
+    demoSave();
+  }
+
+  /* Demo UI */
+  var demoSellerForm = document.getElementById("demoSellerForm");
+  var demoLinkBox = document.getElementById("demoLinkBox");
+  var demoLinkCode = document.getElementById("demoLinkCode");
+  var demoCopyBtn = document.getElementById("demoCopyBtn");
+  var demoCopyMsg = document.getElementById("demoCopyMsg");
+  var demoOpenAsBuyerBtn = document.getElementById("demoOpenAsBuyerBtn");
+  var demoCodeInput = document.getElementById("demoCodeInput");
+  var demoOpenBtn = document.getElementById("demoOpenBtn");
+  var demoBuyerMsg = document.getElementById("demoBuyerMsg");
+  var demoOrderDetail = document.getElementById("demoOrderDetail");
+  var demoBuyerEmpty = document.getElementById("demoBuyerEmpty");
+  var demoOrdersList = document.getElementById("demoOrdersList");
+  var demoOrdersEmpty = document.getElementById("demoOrdersEmpty");
+  var demoSeedBtn = document.getElementById("demoSeedBtn");
+  var demoResetBtn = document.getElementById("demoResetBtn");
+  var demoLastCreated = null;
+
+  function demoSetMsg(el, txt, isError) {
+    if (!el) return;
+    el.textContent = txt || "";
+    el.classList.toggle("error", !!isError);
+  }
+  function demoRenderOrders() {
+    if (!demoOrdersList) return;
+    var list = demoList(demoFilter);
+    demoOrdersList.innerHTML = "";
+    if (demoOrdersEmpty) demoOrdersEmpty.hidden = list.length > 0;
+    list.forEach(function (o) {
+      var li = document.createElement("li");
+      li.className = "demo-order";
+      var main = document.createElement("div");
+      main.className = "demo-order-main";
+      var strong = document.createElement("strong");
+      strong.textContent = o.product;
+      var span = document.createElement("span");
+      span.textContent = o.seller + " · " + o.code;
+      main.appendChild(strong);
+      main.appendChild(span);
+      var badge = document.createElement("span");
+      badge.className = "demo-status-badge";
+      badge.setAttribute("data-status", o.status);
+      badge.textContent = DEMO_STATUS_LABELS[o.status];
+      var price = document.createElement("span");
+      price.className = "demo-order-price";
+      price.textContent = toFa(o.total) + " تومان";
+      var openBtn = document.createElement("button");
+      openBtn.type = "button";
+      openBtn.className = "btn btn-ghost btn-sm";
+      openBtn.textContent = "باز کردن";
+      openBtn.setAttribute("data-open-code", o.code);
+      li.appendChild(main);
+      li.appendChild(badge);
+      li.appendChild(price);
+      li.appendChild(openBtn);
+      demoOrdersList.appendChild(li);
+    });
+  }
+  function demoRenderDetail() {
+    if (!demoOrderDetail) return;
+    var order = demoFind(demoCurrentCode);
+    if (!order) {
+      demoOrderDetail.hidden = true;
+      if (demoBuyerEmpty) demoBuyerEmpty.hidden = false;
+      return;
+    }
+    demoOrderDetail.hidden = false;
+    if (demoBuyerEmpty) demoBuyerEmpty.hidden = true;
+    var set = function (id, txt) { var el = document.getElementById(id); if (el) el.textContent = txt; };
+    set("demoDetailProduct", order.product);
+    set("demoDetailSeller", order.seller);
+    set("demoDetailCode", order.code);
+    set("demoDetailPrice", toFa(order.price) + " تومان");
+    set("demoDetailFee", toFa(order.fee) + " تومان");
+    set("demoDetailTotal", toFa(order.total) + " تومان");
+    var badge = document.getElementById("demoStatusBadge");
+    if (badge) {
+      badge.setAttribute("data-status", order.status);
+      badge.textContent = DEMO_STATUS_LABELS[order.status];
+    }
+    var trackingRow = document.getElementById("demoDetailTracking");
+    if (trackingRow) {
+      trackingRow.hidden = !order.tracking;
+      set("demoDetailTrackingCode", order.tracking);
+    }
+    var actions = document.getElementById("demoActions");
+    var disputeForm = document.getElementById("demoDisputeForm");
+    var arbitration = document.getElementById("demoArbitration");
+    if (disputeForm) disputeForm.hidden = true;
+    if (arbitration) arbitration.hidden = order.status !== "disputed";
+    if (order.status === "disputed") {
+      var arbText = document.getElementById("demoArbitrationText");
+      if (arbText) arbText.textContent = "اعتراض خریدار با دلیل «" + (order.disputeReason || "—") + "» ثبت شد. داوری مدارک هر دو طرف را بررسی می‌کند.";
+    }
+    if (!actions) return;
+    actions.innerHTML = "";
+    function actionBtn(label, cls, action) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn " + cls;
+      b.textContent = label;
+      b.setAttribute("data-demo-action", action);
+      actions.appendChild(b);
+    }
+    if (order.status === "created") {
+      actionBtn("پرداخت (دمو) — " + toFa(order.total) + " تومان", "btn-primary", "pay");
+    } else if (order.status === "held") {
+      var wrap = document.createElement("div");
+      wrap.style.cssText = "display:flex;gap:.5rem;flex-wrap:wrap;width:100%";
+      var input = document.createElement("input");
+      input.type = "text";
+      input.id = "demoTrackingInput";
+      input.placeholder = "کد رهگیری پستی، مثلاً 12345678901";
+      input.style.cssText = "flex:1;min-width:180px;font-family:inherit;font-size:1rem;padding:.7rem 1rem;border:2px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(0,0,0,.32);color:#fff;min-height:48px";
+      input.setAttribute("dir", "ltr");
+      var shipBtn = document.createElement("button");
+      shipBtn.type = "button";
+      shipBtn.className = "btn btn-primary";
+      shipBtn.textContent = "ثبت ارسال";
+      shipBtn.setAttribute("data-demo-action", "ship");
+      wrap.appendChild(input);
+      wrap.appendChild(shipBtn);
+      actions.appendChild(wrap);
+    } else if (order.status === "shipped") {
+      actionBtn("✓ تایید تحویل کالا", "btn-primary", "confirm");
+      actionBtn("ثبت اعتراض", "btn-ghost", "dispute");
+    } else if (order.status === "released") {
+      var done = document.createElement("p");
+      done.className = "demo-msg";
+      done.textContent = "✅ پول به فروشنده آزاد شد — معامله کامل شد.";
+      actions.appendChild(done);
+    } else if (order.status === "refunded") {
+      var refunded = document.createElement("p");
+      refunded.className = "demo-msg";
+      refunded.textContent = "↩️ مبلغ کامل " + toFa(order.total) + " تومان به خریدار برگشت.";
+      actions.appendChild(refunded);
+    }
+  }
+  function demoOpenOrder(code) {
+    var order = demoFind(code);
+    if (!order) {
+      demoSetMsg(demoBuyerMsg, "سفارشی با این کد پیدا نشد. کد را بررسی کنید.", true);
+      return false;
+    }
+    demoCurrentCode = order.code;
+    demoSetMsg(demoBuyerMsg, "");
+    demoRenderDetail();
+    return true;
+  }
+  function demoRefresh() {
+    demoRenderOrders();
+    demoRenderDetail();
+  }
+  if (demoSellerForm) {
+    demoSellerForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var seller = document.getElementById("demoSellerName").value;
+      var product = document.getElementById("demoProduct").value;
+      var price = document.getElementById("demoPrice").value;
+      var order = demoCreate(seller, product, price);
+      demoLastCreated = order.code;
+      if (demoLinkCode) demoLinkCode.textContent = order.code;
+      if (demoLinkBox) demoLinkBox.hidden = false;
+      if (demoCopyMsg) demoCopyMsg.textContent = "";
+      demoCurrentCode = order.code;
+      demoRefresh();
+      if (demoLinkBox && typeof demoLinkBox.scrollIntoView === "function") demoLinkBox.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "nearest" });
+    });
+  }
+  if (demoCopyBtn) {
+    demoCopyBtn.addEventListener("click", function () {
+      var link = "separekharid.ir/pay/" + (demoLastCreated || "");
+      function done() { if (demoCopyMsg) demoCopyMsg.textContent = "✓ لینک کپی شد."; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(done, function () { if (demoCopyMsg) demoCopyMsg.textContent = "لینک: " + link; });
+      } else if (demoCopyMsg) { demoCopyMsg.textContent = "لینک: " + link; }
+    });
+  }
+  if (demoOpenAsBuyerBtn) {
+    demoOpenAsBuyerBtn.addEventListener("click", function () {
+      if (demoLastCreated) {
+        if (demoCodeInput) demoCodeInput.value = demoLastCreated;
+        demoOpenOrder(demoLastCreated);
+        var detail = document.getElementById("demoOrderDetail");
+        if (detail && typeof detail.scrollIntoView === "function") detail.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "nearest" });
+      }
+    });
+  }
+  if (demoOpenBtn) {
+    demoOpenBtn.addEventListener("click", function () {
+      demoOpenOrder(demoCodeInput ? demoCodeInput.value : "");
+    });
+  }
+  if (demoCodeInput) {
+    demoCodeInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); demoOpenOrder(demoCodeInput.value); }
+    });
+  }
+  var demoActionsEl = document.getElementById("demoActions");
+  if (demoActionsEl) {
+    demoActionsEl.addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-demo-action]");
+      if (!btn || !demoCurrentCode) return;
+      var action = btn.getAttribute("data-demo-action");
+      var order = demoFind(demoCurrentCode);
+      if (!order) return;
+      if (action === "pay") {
+        demoPay(order.code);
+        demoSetMsg(demoBuyerMsg, "پرداخت (دمو) انجام شد — پول نزد سپرخرید امانت ماند.");
+      } else if (action === "ship") {
+        var input = document.getElementById("demoTrackingInput");
+        var tracking = input ? input.value : "";
+        if (!tracking || !tracking.trim()) {
+          demoSetMsg(demoBuyerMsg, "کد رهگیری را وارد کنید.", true);
+          return;
+        }
+        demoShip(order.code, tracking);
+        demoSetMsg(demoBuyerMsg, "ارسال ثبت شد — کد رهگیری: " + tracking.trim());
+      } else if (action === "confirm") {
+        demoConfirm(order.code);
+        demoSetMsg(demoBuyerMsg, "تحویل تایید شد — پول به فروشنده آزاد شد ✅");
+      } else if (action === "dispute") {
+        var form = document.getElementById("demoDisputeForm");
+        if (form) form.hidden = false;
+        demoSetMsg(demoBuyerMsg, "");
+        return;
+      }
+      demoRefresh();
+    });
+  }
+  var demoDisputeFormEl = document.getElementById("demoDisputeForm");
+  if (demoDisputeFormEl) {
+    demoDisputeFormEl.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (!demoCurrentCode) return;
+      var reasonEl = document.getElementById("demoDisputeReason");
+      demoDispute(demoCurrentCode, reasonEl ? reasonEl.value : "");
+      demoSetMsg(demoBuyerMsg, "اعتراض ثبت شد — پرونده به داوری رفت.");
+      demoRefresh();
+    });
+  }
+  var demoRefundBtn = document.getElementById("demoRefundBtn");
+  if (demoRefundBtn) {
+    demoRefundBtn.addEventListener("click", function () {
+      if (!demoCurrentCode) return;
+      demoRefund(demoCurrentCode);
+      demoSetMsg(demoBuyerMsg, "داوری: اعتراض وارد است — مبلغ کامل به خریدار برگشت.");
+      demoRefresh();
+    });
+  }
+  document.querySelectorAll("[data-demo-filter]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll("[data-demo-filter]").forEach(function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      demoFilter = btn.getAttribute("data-demo-filter");
+      demoRenderOrders();
+    });
+  });
+  if (demoOrdersList) {
+    demoOrdersList.addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-open-code]");
+      if (!btn) return;
+      if (demoCodeInput) demoCodeInput.value = btn.getAttribute("data-open-code");
+      demoOpenOrder(btn.getAttribute("data-open-code"));
+    });
+  }
+  if (demoSeedBtn) {
+    demoSeedBtn.addEventListener("click", function () {
+      var order = demoCreate("فروشگاه مدلینا", "کفش کتانی", 400000);
+      demoCurrentCode = order.code;
+      demoRefresh();
+      demoSetMsg(demoBuyerMsg, "سفارش نمونه ساخته شد: " + order.code);
+    });
+  }
+  if (demoResetBtn) {
+    demoResetBtn.addEventListener("click", function () {
+      demoReset();
+      if (demoLinkBox) demoLinkBox.hidden = true;
+      demoSetMsg(demoBuyerMsg, "");
+      demoRefresh();
+    });
+  }
+  demoLoad();
+  demoRefresh();
+
   /* Test hook (used by the jsdom suite; harmless in the browser). */
-  window.SepareKharid = { calcFee: calcFee, toFa: toFa };
+  window.SepareKharid = {
+    calcFee: calcFee, toFa: toFa,
+    demo: {
+      create: demoCreate, pay: demoPay, ship: demoShip, confirm: demoConfirm,
+      dispute: demoDispute, refund: demoRefund, list: demoList, reset: demoReset,
+      find: demoFind, open: demoOpenOrder, labels: DEMO_STATUS_LABELS, key: DEMO_KEY
+    }
+  };
 
   /* ---------- FAQ accordion ---------- */
   document.querySelectorAll(".faq-item").forEach(function (item) {

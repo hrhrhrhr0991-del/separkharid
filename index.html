@@ -40,11 +40,11 @@
 <header class="site-header" id="siteHeader">
   <div class="container header-inner">
     <a href="#top" class="brand">
-      <img src="assets/shield.svg" alt="لوگوی سپرخرید" class="brand-logo" width="40" height="40">
-      <span class="brand-name">سپرخرید</span>
+      <img src="assets/logo/logo-horizontal.svg" alt="سپرخرید — SeprKharid" class="brand-logo-wide" width="118" height="40">
     </a>
     <nav class="main-nav" id="mainNav" aria-label="منوی اصلی">
       <a href="#how">چطور کار می‌کند؟</a>
+      <a href="#live-demo">دموی زنده</a>
       <a href="#simulator">شبیه‌ساز</a>
       <a href="#calculator">محاسبه کارمزد</a>
       <a href="#features">ویژگی‌ها</a>
@@ -80,7 +80,7 @@
       </div>
     </div>
     <div class="hero-visual reveal">
-      <div class="hero-shield" aria-hidden="true"><img src="assets/shield.svg" alt="" width="96" height="96"></div>
+      <div class="hero-shield" aria-hidden="true"><img src="assets/logo/logo-mark.svg" alt="" width="96" height="96"></div>
       <div class="phone-mock">
         <div class="phone-screen">
           <div class="dm-bubble dm-seller">سلام! لینک پرداخت امن رو برات فرستادم 🌿</div>
@@ -89,7 +89,7 @@
           <div class="dm-bubble dm-seller">کد رهگیری: ۱۲۳۴۵۶۷۸۹۰۱ 📦</div>
           <div class="dm-bubble dm-buyer">کالا رسید، تایید می‌کنم 🎉</div>
           <div class="escrow-card">
-            <img src="assets/shield.svg" alt="" width="28" height="28">
+            <img src="assets/logo/logo-mark.svg" alt="" width="28" height="28">
             <div><strong>پول آزاد شد</strong><span>۴۰۰٬۰۰۰ تومان به فروشنده واریز شد</span></div>
             <span class="check">✓</span>
           </div>
@@ -264,6 +264,104 @@
   </div>
 </section>
 
+<!-- LIVE DEMO APP -->
+<section class="section section-alt" id="live-demo">
+  <div class="container">
+    <h2 class="section-title reveal">دموی زنده <span class="grad-text">سپرخرید</span></h2>
+    <p class="section-sub reveal">یک معامله کامل را از ساخت لینک تا آزادسازی پول تجربه کنید — همین‌جا، در مرورگر شما</p>
+    <div class="demo reveal">
+      <p class="demo-badge">دمو — پول واقعی جابه‌جا نمی‌شود</p>
+      <div class="demo-grid">
+        <!-- Seller: create a payment link -->
+        <div class="demo-panel">
+          <h3>۱) فروشنده: ساخت لینک پرداخت</h3>
+          <form id="demoSellerForm">
+            <label class="demo-field"><span>نام فروشنده</span>
+              <input type="text" id="demoSellerName" placeholder="مثلاً فروشگاه مدلینا" maxlength="60" required>
+            </label>
+            <label class="demo-field"><span>نام کالا</span>
+              <input type="text" id="demoProduct" placeholder="مثلاً کفش کتانی" maxlength="80" required>
+            </label>
+            <label class="demo-field"><span>مبلغ کالا (تومان)</span>
+              <input type="number" id="demoPrice" min="0" step="1000" value="400000" inputmode="numeric" required>
+            </label>
+            <button type="submit" class="btn btn-primary">ساخت لینک پرداخت</button>
+          </form>
+          <div id="demoLinkBox" class="demo-link-box" hidden>
+            <p>لینک پرداخت ساخته شد — آن را برای خریدار بفرستید:</p>
+            <p class="demo-link" dir="ltr">separekharid.ir/pay/<span id="demoLinkCode">SK-1001</span></p>
+            <div class="demo-link-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="demoCopyBtn">کپی لینک</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="demoOpenAsBuyerBtn">باز کردن به‌عنوان خریدار</button>
+            </div>
+            <p class="demo-copy-msg" id="demoCopyMsg" role="status"></p>
+          </div>
+        </div>
+        <!-- Buyer: open the link and pay -->
+        <div class="demo-panel">
+          <h3>۲) خریدار: پرداخت با کد لینک</h3>
+          <div class="demo-code-row">
+            <label class="visually-hidden" for="demoCodeInput">کد لینک پرداخت</label>
+            <input type="text" id="demoCodeInput" placeholder="کد لینک، مثلاً SK-1001" dir="ltr" autocomplete="off">
+            <button type="button" class="btn btn-primary btn-sm" id="demoOpenBtn">باز کردن سفارش</button>
+          </div>
+          <p class="demo-msg" id="demoBuyerMsg" role="status"></p>
+          <div id="demoOrderDetail" hidden>
+            <div class="demo-detail">
+              <span class="demo-status-badge" id="demoStatusBadge" data-status="created">در انتظار پرداخت</span>
+              <h4 id="demoDetailProduct">—</h4>
+              <p class="demo-seller">فروشنده: <span id="demoDetailSeller">—</span> · کد: <span dir="ltr" id="demoDetailCode">—</span></p>
+              <div class="demo-money">
+                <div><span>مبلغ کالا</span><strong id="demoDetailPrice">—</strong></div>
+                <div><span>کارمزد (۱٪)</span><strong id="demoDetailFee" class="price">—</strong></div>
+                <div><span>پرداختی شما</span><strong id="demoDetailTotal">—</strong></div>
+              </div>
+              <p class="demo-seller" id="demoDetailTracking" hidden>کد رهگیری: <strong dir="ltr" id="demoDetailTrackingCode">—</strong></p>
+              <div class="demo-actions" id="demoActions"></div>
+              <form id="demoDisputeForm" class="demo-dispute-form" hidden>
+                <label class="demo-field"><span>دلیل اعتراض</span>
+                  <select id="demoDisputeReason">
+                    <option value="کالا به دستم نرسید">کالا به دستم نرسید</option>
+                    <option value="کالا تقلبی است">کالا تقلبی است</option>
+                    <option value="کالا با توضیحات فروشنده مغایرت دارد">کالا با توضیحات فروشنده مغایرت دارد</option>
+                    <option value="کالا آسیب‌دیده رسید">کالا آسیب‌دیده رسید</option>
+                  </select>
+                </label>
+                <button type="submit" class="btn btn-primary">ثبت اعتراض و ارسال به داوری</button>
+              </form>
+              <div id="demoArbitration" class="demo-arbitration" hidden>
+                <h5>⚖️ داوری سپرخرید</h5>
+                <p id="demoArbitrationText">اعتراض خریدار با دلیل «—» ثبت شد. داوری مدارک هر دو طرف را بررسی می‌کند.</p>
+                <button type="button" class="btn btn-primary btn-sm" id="demoRefundBtn">اعتراض وارد است — بازگرداندن کامل پول به خریدار</button>
+              </div>
+            </div>
+          </div>
+          <p id="demoBuyerEmpty" class="small-note">هنوز سفارشی باز نشده است. یک لینک بسازید، روی «باز کردن به‌عنوان خریدار» بزنید یا کد یک سفارش را وارد کنید.</p>
+        </div>
+      </div>
+      <!-- Orders list -->
+      <div class="demo-orders">
+        <div class="demo-orders-head">
+          <h3>سفارش‌های دمو</h3>
+          <div class="demo-filters" role="group" aria-label="فیلتر سفارش‌ها">
+            <button type="button" data-demo-filter="all" class="active">همه</button>
+            <button type="button" data-demo-filter="created">در انتظار پرداخت</button>
+            <button type="button" data-demo-filter="held">در امانت</button>
+            <button type="button" data-demo-filter="shipped">ارسال‌شده</button>
+            <button type="button" data-demo-filter="released">آزاد شده</button>
+            <button type="button" data-demo-filter="refunded">بازپرداخت‌شده</button>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="demoSeedBtn">سفارش نمونه بساز</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="demoResetBtn">پاک کردن دمو</button>
+        </div>
+        <ul id="demoOrdersList" class="demo-orders-list"></ul>
+        <p id="demoOrdersEmpty" class="small-note">هنوز سفارشی نیست — از پنل فروشنده یک لینک بسازید یا «سفارش نمونه بساز» را بزنید.</p>
+      </div>
+      <p class="small-note">دمو روی همین مرورگر و با localStorage ذخیره می‌شود؛ با رفرش صفحه سفارش‌ها می‌مانند. هیچ پول واقعی جابه‌جا نمی‌شود و هیچ سفارشی به سرور فرستاده نمی‌شود.</p>
+    </div>
+  </div>
+</section>
+
 <!-- LIVE TRACKING DEMO -->
 <section class="section section-alt" id="tracking">
   <div class="container">
@@ -401,7 +499,7 @@
       </ul>
     </div>
     <div class="guarantee-card reveal">
-      <img src="assets/shield.svg" alt="سپر امنیت" width="72" height="72">
+      <img src="assets/logo/logo-mark.svg" alt="لوگوی سپرخرید" width="72" height="72">
       <h3>تضمین سپرخرید</h3>
       <p>اگر کالا به دست‌تان نرسد یا با توضیحات فروشنده مغایرت اساسی داشته باشد و اعتراض شما وارد تشخیص داده شود، تمام مبلغ معامله به شما برمی‌گردد.</p>
       <p class="small-note">جزئیات کامل شرایط تضمین و داوری در زمان راه‌اندازی نسخه واقعی منتشر می‌شود.</p>
@@ -575,7 +673,7 @@
   <div class="container footer-grid">
     <div>
       <a href="#top" class="brand">
-        <img src="assets/shield.svg" alt="لوگوی سپرخرید" width="32" height="32">
+        <img src="assets/logo/logo-mark.svg" alt="لوگوی سپرخرید" width="32" height="32">
         <span class="brand-name">سپرخرید</span>
       </a>
       <p>پرداخت امن و امانی برای خرید از فروشگاه‌های اینستاگرام در ایران.</p>
@@ -600,6 +698,11 @@
     <p>© <span id="year">۲۰۲۶</span> سپرخرید — همه حقوق محفوظ است. آمارهای ذکرشده در صفحه بر اساس اعلام عمومی پلیس فتا است.</p>
   </div>
 </footer>
+
+<div class="mobile-cta" id="mobileCta" role="region" aria-label="دسترسی سریع موبایل">
+  <a href="#calculator" class="btn btn-primary">محاسبه کارمزد — فقط ۱٪</a>
+  <button type="button" class="mobile-cta-close" id="mobileCtaClose" aria-label="بستن نوار دسترسی سریع">✕</button>
+</div>
 
 <button type="button" class="back-to-top" id="backToTop" aria-label="بازگشت به بالای صفحه" title="بازگشت به بالا">↑</button>
 <script src="js/main.js"></script>
