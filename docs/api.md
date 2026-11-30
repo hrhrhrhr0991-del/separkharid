@@ -68,7 +68,7 @@ Request:
 ```
 
 Response: `201`, the order object (status `CREATED`, fee computed:
-1% clamped to [2000, 20000]).
+1%, min 2,000 Toman, no cap).
 
 ### GET /orders — list orders
 

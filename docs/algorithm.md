@@ -10,14 +10,15 @@ authority and this document must be updated.
 All money is integer Toman. No floats anywhere.
 
 ```
-fee    = clamp(round(price × 0.01), 2000, 20000)
+fee    = max(round(price × 0.01), 2000)   // 1%, min 2,000, NO cap
 total  = price + fee        (what the buyer pays)
 payout = price              (what the seller receives)
 refund = total              (price + fee, in full, when a dispute is upheld)
 ```
 
 Examples: 100,000 → fee 2,000 (min) · 400,000 → 4,000 ·
-1,000,000 → 10,000 · 5,000,000 → 20,000 (cap) · 0 → 0.
+1,000,000 → 10,000 · 5,000,000 → 50,000 · 10,000,000 → 100,000 · 0 → 0.
+There is no maximum cap on the fee (removed 2026-11-30).
 
 ## 2. State machine
 

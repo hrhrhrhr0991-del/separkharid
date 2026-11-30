@@ -6,7 +6,7 @@ SepareKharid is a secure-payment (escrow) service for Instagram
 shops in Iran. A buyer pays through a payment link; the money is
 held in escrow; the seller ships; the buyer confirms delivery (or
 disputes); the money is released to the seller or refunded to the
-buyer. Fee: 1% of the price, min 2,000 / max 20,000 Toman, paid by
+buyer. Fee: 1% of the price, min 2,000 Toman, no cap, paid by
 the buyer; the seller is free and receives the full price.
 
 ## System structure
@@ -89,6 +89,20 @@ See `docs/algorithm.md` for the full spec.
 - **It does not settle disputes in law.** Arbitration here is a
   deterministic rule over evidence flags; a real service needs a
   human legal/arbitration team and contracts.
+
+## Settlement account
+
+The platform's settlement/receiving account is the «کارت تسویه
+(بانک پاسارگاد)» shown in full on the site (section «کارت تسویه
+سپرخرید» and the live demo's payment step). Buyers transfer
+card-to-card to this card; the funds are held in escrow by the
+engine's rules and, after the buyer confirms delivery, are settled
+to the seller's registered card. The card number itself lives only
+in `index.html` (the visible site) and must never be copied into
+code, tests, docs, or the server. Until a licensed payment partner
+and a segregated bank escrow account are connected, this card is
+the platform's designated receiving account — it does not by itself
+make the flow a licensed escrow service.
 
 ## Honest status
 

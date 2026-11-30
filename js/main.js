@@ -10,7 +10,7 @@
       .replace(/\d/g, function (d) { return FA_DIGITS[+d]; });
   }
 
-  /** Fee rule: 1% of amount, clamped to [2000, 20000] Toman.
+  /** Fee rule: 1% of amount, minimum 2,000 Toman, no maximum cap.
       Delegates to the canonical escrow engine (js/escrow-engine.js);
       the local formula is only a fallback if the engine failed to load. */
   function calcFee(amount) {
@@ -18,7 +18,7 @@
       return window.SepareKharidEscrow.calcFee(amount);
     }
     if (!isFinite(amount) || amount <= 0) return 0;
-    return Math.min(20000, Math.max(2000, Math.round(amount * 0.01)));
+    return Math.max(2000, Math.round(amount * 0.01));
   }
 
   /* ---------- Sticky header + hero parallax (rAF-throttled) ---------- */
@@ -240,8 +240,6 @@
       calcNote.textContent = "مبلغ کالا را وارد کنید تا کارمزد محاسبه شود.";
     } else if (fee === 2000 && amount > 0) {
       calcNote.textContent = "کارمزد به حداقل ۲٬۰۰۰ تومان رسیده است.";
-    } else if (fee === 20000) {
-      calcNote.textContent = "کارمزد به سقف ۲۰٬۰۰۰ تومان رسیده است؛ بیشتر از این نمی‌شود!";
     } else {
       calcNote.textContent = "برای کالای " + toFa(amount) + " تومانی فقط " + toFa(fee) + " تومان کارمزد می‌پردازید.";
     }
@@ -668,6 +666,9 @@
       });
       ledgerBox.hidden = !(order.ledger && order.ledger.length);
     }
+    /* Settlement card is shown only at the payment step (order awaiting payment). */
+    var settlementBox = document.getElementById("demoSettlementBox");
+    if (settlementBox) settlementBox.hidden = order.status !== "created";
     var actions = document.getElementById("demoActions");
     var disputeForm = document.getElementById("demoDisputeForm");
     var arbitration = document.getElementById("demoArbitration");
@@ -761,6 +762,19 @@
       } else if (demoCopyMsg) { demoCopyMsg.textContent = "لینک: " + link; }
     });
   }
+  /* Copy settlement card number: digits are read from the page (never hardcoded here). */
+  document.addEventListener("click", function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest(".copy-card-btn") : null;
+    if (!btn) return;
+    var numEl = document.getElementById(btn.getAttribute("data-copy-target"));
+    var msgEl = document.getElementById(btn.getAttribute("data-copy-msg"));
+    if (!numEl) return;
+    var digits = numEl.textContent.replace(/\s+/g, "");
+    function done() { if (msgEl) msgEl.textContent = "✓ شماره کارت کپی شد."; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(digits).then(done, function () { if (msgEl) msgEl.textContent = "شماره کارت: " + digits; });
+    } else if (msgEl) { msgEl.textContent = "شماره کارت: " + digits; }
+  });
   if (demoOpenAsBuyerBtn) {
     demoOpenAsBuyerBtn.addEventListener("click", function () {
       if (demoLastCreated) {

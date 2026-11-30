@@ -779,3 +779,33 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -.02em; line-height: 1.4; }
   .demo-grid { grid-template-columns: 1fr; }
   .demo { padding: 1.5rem; }
 }
+
+/* Settlement card (Bank Pasargad) */
+.settlement-card {
+  max-width: 640px; margin: 0 auto; text-align: center;
+  background: linear-gradient(160deg, rgba(11, 31, 58, .85), rgba(22, 54, 95, .75));
+  border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 2.2rem; box-shadow: var(--glow-mint);
+}
+.settlement-bank { display: flex; align-items: center; justify-content: center; gap: .9rem; margin-bottom: 1.1rem; }
+.settlement-bank-icon { font-size: 2rem; }
+.settlement-bank h3 { font-size: 1.35rem; }
+.settlement-bank p { color: var(--muted); font-size: .92rem; }
+.settlement-number {
+  direction: ltr; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-weight: 800; font-size: clamp(1.5rem, 5.5vw, 2.1rem); letter-spacing: .06em;
+  color: var(--mint); margin: .4rem 0 1rem; word-break: break-all;
+}
+.settlement-copy-row { display: flex; flex-direction: column; align-items: center; gap: .4rem; }
+.copy-msg { color: var(--mint); font-weight: 800; font-size: .85rem; min-height: 1.2em; }
+.settlement-note { color: #C7D2E4; font-size: .95rem; margin-top: 1rem; text-align: right; }
+.demo-settlement {
+  background: rgba(0, 0, 0, .3); border: 1px solid rgba(45, 212, 191, .35);
+  border-radius: var(--radius-sm); padding: 1.1rem; margin-bottom: 1rem; text-align: center;
+}
+.demo-settlement-title { font-weight: 800; font-size: .98rem; margin-bottom: .5rem; }
+.demo-settlement .settlement-number { font-size: clamp(1.25rem, 5vw, 1.6rem); margin: .3rem 0 .8rem; }
+.demo-settlement .small-note { margin-top: .6rem; }
+@media (max-width: 900px) {
+  .settlement-card { padding: 1.6rem 1.2rem; }
+}

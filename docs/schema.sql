@@ -45,7 +45,7 @@ CREATE TABLE sellers (
 );
 
 -- ------------------------------------------------------------------
--- Orders: one escrow transaction. fee = clamp(1% * price, 2000, 20000).
+-- Orders: one escrow transaction. fee = max(1% * price, 2000), no cap.
 -- total = price + fee (what the buyer pays). payout = price.
 -- ------------------------------------------------------------------
 CREATE TABLE orders (
@@ -72,7 +72,7 @@ CREATE TABLE orders (
   disputed_at     TIMESTAMPTZ,
   refund_amount   BIGINT,
   release_amount  BIGINT,
-  CHECK (fee = LEAST(20000, GREATEST(2000, (price * 1 / 100))) OR price = 0),
+  CHECK (fee = GREATEST(2000, (price * 1 / 100)) OR price = 0),
   CHECK (refund_amount IS NULL OR refund_amount = total),
   CHECK (release_amount IS NULL OR release_amount = payout)
 );

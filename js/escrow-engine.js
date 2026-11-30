@@ -27,7 +27,9 @@
  *   DISPUTED/ARBITRATION → auto-arbitrated after 48h evidence window.
  *
  * FEE RULE
- *   fee = clamp(1% of price, 2000, 20000) Toman, paid by the buyer.
+ *   fee = max(1% of price, 2000) Toman, paid by the buyer.
+ *   There is NO maximum cap: the fee is always exactly 1% of the
+ *   price (subject only to the 2,000 Toman minimum; 0 for a 0 price).
  *   Seller payout = price (the fee is never taken from the seller).
  *   Refund (when upheld) = price + fee (the buyer's full payment).
  *
@@ -51,7 +53,7 @@
   var VERSION = "1.0.0";
   var FEE_RATE = 0.01;
   var FEE_MIN = 2000;
-  var FEE_MAX = 20000;
+  /* No maximum cap (removed 2026-11-30 by the owner's decision). */
 
   var STATES = {
     CREATED: "CREATED",
@@ -134,7 +136,7 @@
   /* ---------------- Fee ---------------- */
   function calcFee(amount) {
     if (!isFiniteNumber(amount) || amount <= 0) return 0;
-    return Math.min(FEE_MAX, Math.max(FEE_MIN, Math.round(amount * FEE_RATE)));
+    return Math.max(FEE_MIN, Math.round(amount * FEE_RATE));
   }
 
   function calcTotals(price) {
@@ -495,7 +497,7 @@
   /* ---------------- Public API ---------------- */
   return {
     VERSION: VERSION,
-    FEE_RATE: FEE_RATE, FEE_MIN: FEE_MIN, FEE_MAX: FEE_MAX,
+    FEE_RATE: FEE_RATE, FEE_MIN: FEE_MIN, FEE_MAX: null, // no cap
     STATES: STATES, EVENTS: EVENTS, TIMEOUTS: TIMEOUTS,
     LEGACY_STATUS: LEGACY_STATUS, TRANSITIONS: TRANSITIONS,
     calcFee: calcFee, calcTotals: calcTotals,
