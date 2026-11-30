@@ -10,8 +10,13 @@
       .replace(/\d/g, function (d) { return FA_DIGITS[+d]; });
   }
 
-  /** Fee rule: 1% of amount, clamped to [2000, 20000] Toman. */
+  /** Fee rule: 1% of amount, clamped to [2000, 20000] Toman.
+      Delegates to the canonical escrow engine (js/escrow-engine.js);
+      the local formula is only a fallback if the engine failed to load. */
   function calcFee(amount) {
+    if (typeof window !== "undefined" && window.SepareKharidEscrow) {
+      return window.SepareKharidEscrow.calcFee(amount);
+    }
     if (!isFinite(amount) || amount <= 0) return 0;
     return Math.min(20000, Math.max(2000, Math.round(amount * 0.01)));
   }
@@ -83,6 +88,30 @@
         });
       }
     }, { passive: true });
+  }
+
+  /* ---------- 3D tilt on the hero phone mock (desktop, fine pointer only) ---------- */
+  var phoneMock = document.querySelector(".phone-mock");
+  var heroShield = document.querySelector(".hero-shield");
+  if (phoneMock && finePointer && !reduceMotion && !("ontouchstart" in window) && window.innerWidth > 900) {
+    var tiltTicking = false, tx = 0, ty = 0;
+    document.querySelector(".hero").addEventListener("mousemove", function (e) {
+      var rect = phoneMock.getBoundingClientRect();
+      tx = (e.clientX - (rect.left + rect.width / 2)) / rect.width;
+      ty = (e.clientY - (rect.top + rect.height / 2)) / rect.height;
+      if (!tiltTicking) {
+        tiltTicking = true;
+        requestAnimationFrame(function () {
+          phoneMock.style.transform = "rotateY(" + (tx * 10).toFixed(2) + "deg) rotateX(" + (-ty * 8).toFixed(2) + "deg)";
+          if (heroShield) heroShield.style.translate = (tx * -14) + "px " + (ty * -10) + "px";
+          tiltTicking = false;
+        });
+      }
+    }, { passive: true });
+    document.querySelector(".hero").addEventListener("mouseleave", function () {
+      phoneMock.style.transform = "";
+      if (heroShield) heroShield.style.translate = "";
+    });
   }
 
   /* ---------- Mobile menu ---------- */
@@ -395,14 +424,36 @@
 
   /* ---------- Live demo app (full escrow flow, localStorage) ---------- */
   var DEMO_KEY = "separekharid_demo_orders_v1";
+  /* The live demo is a thin UI over the escrow engine
+     (js/escrow-engine.js). All rules — fee, transitions, timeouts,
+     dispute, risk — live in the engine; nothing is duplicated here.
+     The demo API keeps the old lowercase status names so existing
+     callers (and tests) keep working; the engine states are mapped
+     through Engine.LEGACY_STATUS. */
+  var Engine = (typeof window !== "undefined" && window.SepareKharidEscrow) || null;
   var DEMO_STATUS_LABELS = {
     created: "در انتظار پرداخت",
     held: "پول در امانت",
     shipped: "ارسال‌شده",
+    delivered: "تحویل شد — در مهلت بازبینی",
     released: "پول آزاد شد",
     disputed: "در داوری",
-    refunded: "بازپرداخت شد"
+    refunded: "بازپرداخت شد",
+    expired: "منقضی شد",
+    cancelled: "لغو شد"
   };
+  var demoKeyCounter = 0;
+  /* Public view of an engine order: same object, legacy status name. */
+  function demoView(order) {
+    if (!order) return null;
+    var view = {};
+    for (var k in order) { if (Object.prototype.hasOwnProperty.call(order, k)) view[k] = order[k]; }
+    view.status = Engine ? (Engine.LEGACY_STATUS[order.status] || "created") : order.status;
+    return view;
+  }
+  function legacyStatus(status) {
+    return Engine ? (Engine.LEGACY_STATUS[status] || "created") : status;
+  }
   var demoStore = { orders: [], seq: 1000 };
   var demoFilter = "all";
   var demoCurrentCode = null;
@@ -416,7 +467,13 @@
       var raw = s.getItem(DEMO_KEY);
       if (!raw) return;
       var data = JSON.parse(raw);
-      if (data && Array.isArray(data.orders)) demoStore = data;
+      if (data && Array.isArray(data.orders)) {
+        demoStore = data;
+        /* Migrate orders stored by older demo versions (lowercase
+           statuses, no ledger) through the engine. */
+        if (Engine) demoStore.orders = demoStore.orders.map(function (o) { return Engine.migrateLegacyOrder(o); });
+        if (!demoStore.seq) demoStore.seq = 1000;
+      }
     } catch (e) { demoStore = { orders: [], seq: 1000 }; }
   }
   function demoSave() {
@@ -424,7 +481,7 @@
     if (!s) return;
     try { s.setItem(DEMO_KEY, JSON.stringify(demoStore)); } catch (e) { /* storage full/unavailable */ }
   }
-  function demoFind(code) {
+  function demoFindRaw(code) {
     if (!code) return null;
     code = String(code).trim().toUpperCase();
     for (var i = 0; i < demoStore.orders.length; i++) {
@@ -432,53 +489,71 @@
     }
     return null;
   }
+  function demoFind(code) { return demoView(demoFindRaw(code)); }
+  /* Seller history aggregated from this browser's demo orders —
+     the engine turns it into a risk score at order creation. */
+  function demoSellerStats(sellerName) {
+    var name = String(sellerName || "").trim();
+    var orders = 0, completed = 0, disputes = 0, sum = 0;
+    demoStore.orders.forEach(function (o) {
+      if (o.seller !== name) return;
+      orders += 1; sum += o.price || 0;
+      if (o.status === "RELEASED") completed += 1;
+      if (o.status === "DISPUTED" || o.status === "ARBITRATION" || o.status === "REFUNDED") disputes += 1;
+    });
+    return { orders: orders, completed: completed, disputes: disputes, avgPrice: orders ? Math.round(sum / orders) : 0 };
+  }
   function demoCreate(seller, product, price) {
     price = parseInt(price, 10);
     if (!isFinite(price) || price < 0) price = 0;
+    if (!Engine) return null;
     demoStore.seq += 1;
-    var fee = calcFee(price);
-    var order = {
+    var order = Engine.createOrder({
       code: "SK-" + demoStore.seq,
-      seller: String(seller || "").trim() || "فروشنده نمونه",
-      product: String(product || "").trim() || "کالا",
-      price: price, fee: fee, total: price + fee,
-      status: "created", tracking: "", disputeReason: "",
-      createdAt: Date.now()
-    };
+      seller: seller, product: product, price: price,
+      sellerStats: demoSellerStats(seller)
+    });
     demoStore.orders.unshift(order);
     demoSave();
-    return order;
+    return demoView(order);
   }
-  function demoTransition(code, next, extra) {
-    var order = demoFind(code);
-    if (!order) return null;
-    var allowed = {
-      created: ["held"],
-      held: ["shipped"],
-      shipped: ["released", "disputed"],
-      disputed: ["refunded"],
-      released: [], refunded: []
-    };
-    if (allowed[order.status].indexOf(next) === -1) return null;
-    order.status = next;
-    if (extra) {
-      if (extra.tracking) order.tracking = String(extra.tracking).trim();
-      if (extra.disputeReason) order.disputeReason = String(extra.disputeReason);
-    }
-    demoSave();
-    return order;
+  /* One engine call, one fresh idempotency key per user action.
+     Invalid transitions throw inside the engine and become null,
+     matching the old demo contract. */
+  function demoApply(code, fn) {
+    var order = demoFindRaw(code);
+    if (!order || !Engine) return null;
+    try {
+      demoKeyCounter += 1;
+      var res = fn(order);
+      if (!res) return null;
+      demoSave();
+      return demoView(order);
+    } catch (e) { return null; }
   }
-  function demoPay(code) { return demoTransition(code, "held"); }
+  function demoPay(code) {
+    return demoApply(code, function (o) { return Engine.pay(o, { now: Date.now(), actor: "buyer", idempotencyKey: "demo-pay-" + code + "-" + demoKeyCounter }); });
+  }
   function demoShip(code, tracking) {
     if (!tracking || !String(tracking).trim()) return null;
-    return demoTransition(code, "shipped", { tracking: tracking });
+    return demoApply(code, function (o) { return Engine.ship(o, tracking, { now: Date.now(), actor: "seller", idempotencyKey: "demo-ship-" + code + "-" + demoKeyCounter }); });
   }
-  function demoConfirm(code) { return demoTransition(code, "released"); }
-  function demoDispute(code, reason) { return demoTransition(code, "disputed", { disputeReason: reason || "کالا به دستم نرسید" }); }
-  function demoRefund(code) { return demoTransition(code, "refunded"); }
+  function demoConfirm(code) {
+    return demoApply(code, function (o) { return Engine.confirm(o, { now: Date.now(), actor: "buyer", idempotencyKey: "demo-confirm-" + code + "-" + demoKeyCounter }); });
+  }
+  function demoDispute(code, reason) {
+    return demoApply(code, function (o) { return Engine.dispute(o, reason || "کالا به دستم نرسید", { now: Date.now(), actor: "buyer", idempotencyKey: "demo-dispute-" + code + "-" + demoKeyCounter }); });
+  }
+  function demoRefund(code) {
+    return demoApply(code, function (o) {
+      var ev = Engine.evidenceFromReason(o.disputeReason);
+      return Engine.arbitrate(o, ev, { now: Date.now(), actor: "arbitrator", idempotencyKey: "demo-arbitrate-" + code + "-" + demoKeyCounter });
+    });
+  }
   function demoList(filter) {
-    if (!filter || filter === "all") return demoStore.orders.slice();
-    return demoStore.orders.filter(function (o) { return o.status === filter; });
+    var all = demoStore.orders.slice();
+    if (!filter || filter === "all") return all.map(demoView);
+    return all.filter(function (o) { return legacyStatus(o.status) === filter; }).map(demoView);
   }
   function demoReset() {
     demoStore = { orders: [], seq: 1000 };
@@ -571,6 +646,28 @@
       trackingRow.hidden = !order.tracking;
       set("demoDetailTrackingCode", order.tracking);
     }
+    /* Risk score (from the engine) and the audit ledger (last 3 entries). */
+    var riskEl = document.getElementById("demoRiskLine");
+    if (riskEl) {
+      if (order.risk) {
+        var bandFa = { LOW: "کم", MEDIUM: "متوسط", HIGH: "بالا" }[order.risk.band] || "متوسط";
+        riskEl.textContent = "ریسک فروشنده: " + toFa(order.risk.score) + " از ۱۰۰ (" + bandFa + ")" +
+          (order.risk.band === "HIGH" ? " — این سفارش نیازمند بررسی دستی است." : "");
+        riskEl.hidden = false;
+      } else { riskEl.hidden = true; }
+    }
+    var ledgerBox = document.getElementById("demoLedgerBox");
+    var ledgerList = document.getElementById("demoLedgerList");
+    if (ledgerBox && ledgerList) {
+      var EV_FA = { ORDER_CREATED: "ساخت سفارش", PAY: "پرداخت", SHIP: "ارسال", MARK_DELIVERED: "تحویل", CONFIRM: "تایید و آزادسازی", DISPUTE: "اعتراض", START_ARBITRATION: "شروع داوری", ARBITRATE: "رای داوری", CANCEL: "لغو", TIMEOUT: "مهلت", MIGRATED: "مهاجرت" };
+      ledgerList.innerHTML = "";
+      (order.ledger || []).slice(-3).forEach(function (e) {
+        var li = document.createElement("li");
+        li.textContent = (EV_FA[e.event] || e.event) + " — " + (e.from || "—") + " ← " + e.to;
+        ledgerList.appendChild(li);
+      });
+      ledgerBox.hidden = !(order.ledger && order.ledger.length);
+    }
     var actions = document.getElementById("demoActions");
     var disputeForm = document.getElementById("demoDisputeForm");
     var arbitration = document.getElementById("demoArbitration");
@@ -609,7 +706,7 @@
       wrap.appendChild(input);
       wrap.appendChild(shipBtn);
       actions.appendChild(wrap);
-    } else if (order.status === "shipped") {
+    } else if (order.status === "shipped" || order.status === "delivered") {
       actionBtn("✓ تایید تحویل کالا", "btn-primary", "confirm");
       actionBtn("ثبت اعتراض", "btn-ghost", "dispute");
     } else if (order.status === "released") {
@@ -774,6 +871,7 @@
   /* Test hook (used by the jsdom suite; harmless in the browser). */
   window.SepareKharid = {
     calcFee: calcFee, toFa: toFa,
+    engine: Engine,
     demo: {
       create: demoCreate, pay: demoPay, ship: demoShip, confirm: demoConfirm,
       dispute: demoDispute, refund: demoRefund, list: demoList, reset: demoReset,

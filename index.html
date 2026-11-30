@@ -34,6 +34,7 @@
   <span class="orb orb-3"></span>
   <span class="orb orb-4"></span>
   <span class="orb orb-5"></span>
+  <span class="orb orb-6"></span>
   <span class="aurora-grid"></span>
 </div>
 
@@ -80,7 +81,21 @@
       </div>
     </div>
     <div class="hero-visual reveal">
-      <div class="hero-shield" aria-hidden="true"><img src="assets/logo/logo-mark.svg" alt="" width="96" height="96"></div>
+      <div class="hero-shield" aria-hidden="true">
+        <svg class="logo-draw" viewBox="0 0 96 96" width="96" height="96" aria-hidden="true">
+          <defs>
+            <linearGradient id="sk-lg-hero" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#2DD4BF"/><stop offset=".55" stop-color="#22D3EE"/><stop offset="1" stop-color="#A78BFA"/>
+            </linearGradient>
+            <linearGradient id="sk-bg-hero" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#0E2444"/><stop offset="1" stop-color="#050914"/>
+            </linearGradient>
+          </defs>
+          <rect class="logo-draw-frame" x="5" y="5" width="86" height="86" rx="24" fill="url(#sk-bg-hero)" stroke="url(#sk-lg-hero)" stroke-width="2" stroke-opacity=".85"/>
+          <path class="logo-draw-s" pathLength="1" d="M26 40 L32 28 L38 40 L44 28 L50 40 L56 28 L62 40 C62 54 58 67 46 67 C34 67 26 59 26 47" fill="none" stroke="#EDF2F9" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path class="logo-draw-check" pathLength="1" d="M44 58 L54 68 L76 40" fill="none" stroke="url(#sk-lg-hero)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
       <div class="phone-mock">
         <div class="phone-screen">
           <div class="dm-bubble dm-seller">سلام! لینک پرداخت امن رو برات فرستادم 🌿</div>
@@ -317,6 +332,11 @@
                 <div><span>پرداختی شما</span><strong id="demoDetailTotal">—</strong></div>
               </div>
               <p class="demo-seller" id="demoDetailTracking" hidden>کد رهگیری: <strong dir="ltr" id="demoDetailTrackingCode">—</strong></p>
+              <p class="demo-risk" id="demoRiskLine" hidden></p>
+              <div class="demo-ledger" id="demoLedgerBox" hidden>
+                <h5>سوابق سفارش (دفتر امانت)</h5>
+                <ul id="demoLedgerList"></ul>
+              </div>
               <div class="demo-actions" id="demoActions"></div>
               <form id="demoDisputeForm" class="demo-dispute-form" hidden>
                 <label class="demo-field"><span>دلیل اعتراض</span>
@@ -348,6 +368,7 @@
             <button type="button" data-demo-filter="created">در انتظار پرداخت</button>
             <button type="button" data-demo-filter="held">در امانت</button>
             <button type="button" data-demo-filter="shipped">ارسال‌شده</button>
+            <button type="button" data-demo-filter="delivered">تحویل‌شده</button>
             <button type="button" data-demo-filter="released">آزاد شده</button>
             <button type="button" data-demo-filter="refunded">بازپرداخت‌شده</button>
           </div>
@@ -705,6 +726,7 @@
 </div>
 
 <button type="button" class="back-to-top" id="backToTop" aria-label="بازگشت به بالای صفحه" title="بازگشت به بالا">↑</button>
+<script src="js/escrow-engine.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
