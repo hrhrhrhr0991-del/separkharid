@@ -149,13 +149,29 @@
 <section class="section" id="how">
   <div class="container">
     <h2 class="section-title reveal">چطور کار می‌کند؟</h2>
-    <p class="section-sub reveal">پنج قدم ساده؛ از دایرکت اینستاگرام تا تحویل امن کالا</p>
+    <p class="section-sub reveal">پنج قدم ساده؛ از دایرکت اینستاگرام تا تحویل امن کالا — با دو مسیر ورود</p>
+    <div class="paths reveal">
+      <article class="path-card">
+        <span class="path-icon">🛍️</span>
+        <h3>مسیر فروشنده: لینک پرداخت می‌سازد</h3>
+        <p>فروشنده لینک پرداخت امن می‌سازد و در دایرکت اینستاگرام برای خریدار می‌فرستد؛ خریدار با همان لینک پرداخت می‌کند.</p>
+      </article>
+      <article class="path-card path-card-buyer">
+        <span class="path-icon">🙋</span>
+        <h3>مسیر خریدار: درخواست پرداخت امن می‌دهد</h3>
+        <p>خریدار خودش درخواست پرداخت امن می‌دهد و کد درخواست را در دایرکت برای فروشنده می‌فرستد؛ فروشنده با قبول کردن، لینک پرداخت را می‌سازد.</p>
+      </article>
+    </div>
+    <div class="why-buyer reveal">
+      <h3>چرا درخواست از طرف خریدار؟</h3>
+      <p>فروشنده لازم نیست خودش پرداخت امن را پیشنهاد بدهد — پیشنهاد دادن می‌تواند شک‌برانگیز باشد و به ضرر فروشنده تمام شود. خریدار درخواست می‌دهد، فروشنده صادق قبول می‌کند و قبول کردن خودش نشانه اعتماد است؛ اگر فروشنده قبول نکرد، خودش یک علامت هشدار است و بهتر است خرید نکنید.</p>
+    </div>
     <ol class="steps">
       <li class="step reveal">
         <span class="step-num">۱</span>
         <span class="step-icon">🔗</span>
         <h3>ساخت لینک پرداخت</h3>
-        <p>فروشنده در یک دقیقه لینک پرداخت امن می‌سازد و در دایرکت اینستاگرام برای خریدار می‌فرستد.</p>
+        <p>خریدار درخواست پرداخت امن می‌دهد یا فروشنده لینک می‌سازد؛ در هر دو مسیر، لینک پرداخت امن در دایرکت اینستاگرام فرستاده می‌شود.</p>
       </li>
       <li class="step reveal">
         <span class="step-num">۲</span>
@@ -283,12 +299,51 @@
 <section class="section section-alt" id="live-demo">
   <div class="container">
     <h2 class="section-title reveal">دموی زنده <span class="grad-text">سپرخرید</span></h2>
-    <p class="section-sub reveal">یک معامله کامل را از ساخت لینک تا آزادسازی پول تجربه کنید — همین‌جا، در مرورگر شما</p>
+    <p class="section-sub reveal">یک معامله کامل را از درخواست یا ساخت لینک تا آزادسازی پول تجربه کنید — همین‌جا، در مرورگر شما</p>
     <div class="demo reveal">
       <p class="demo-badge">دمو — پول واقعی جابه‌جا نمی‌شود</p>
+      <div class="demo-role-toggle" role="group" aria-label="نقش شما در دمو">
+        <button type="button" id="demoRoleBuyer" class="active" aria-pressed="true">من خریدارم 🙋</button>
+        <button type="button" id="demoRoleSeller" aria-pressed="false">من فروشنده‌ام 🛍️</button>
+      </div>
       <div class="demo-grid">
+        <!-- Buyer: request secure payment -->
+        <div class="demo-panel" id="demoBuyerRequestPanel">
+          <h3>۱) خریدار: درخواست پرداخت امن</h3>
+          <form id="demoRequestForm">
+            <label class="demo-field"><span>آیدی اینستاگرام فروشنده</span>
+              <input type="text" id="demoReqSeller" placeholder="مثلاً @modelina" dir="ltr" maxlength="60" required>
+            </label>
+            <label class="demo-field"><span>نام کالا</span>
+              <input type="text" id="demoReqProduct" placeholder="مثلاً کفش کتانی" maxlength="80" required>
+            </label>
+            <label class="demo-field"><span>مبلغ کالا (تومان)</span>
+              <input type="number" id="demoReqPrice" min="0" step="1000" value="400000" inputmode="numeric" required>
+            </label>
+            <label class="demo-field"><span>نام شما (اختیاری)</span>
+              <input type="text" id="demoReqBuyer" placeholder="مثلاً علی" maxlength="60">
+            </label>
+            <button type="submit" class="btn btn-primary">ارسال درخواست پرداخت امن</button>
+          </form>
+          <div id="demoRequestBox" class="demo-request-box" hidden>
+            <p>درخواست شما ثبت شد — این پیام را در دایرکت برای فروشنده بفرستید:</p>
+            <p class="demo-request-code">کد درخواست: <strong dir="ltr" id="demoRequestCode">RQ-1001</strong> · وضعیت: <span id="demoRequestStatus">در انتظار پاسخ فروشنده</span></p>
+            <p class="demo-dm" id="demoDmText"></p>
+            <div class="demo-link-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="demoCopyDmBtn">کپی پیام دایرکت</button>
+            </div>
+            <p class="demo-copy-msg" id="demoDmCopyMsg" role="status"></p>
+            <p class="small-note">شبیه‌سازی پاسخ فروشنده (در نسخه واقعی، فروشنده از اپلیکیشن خودش جواب می‌دهد):</p>
+            <div class="demo-link-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="demoAcceptBtn">فروشنده قبول می‌کند ✓</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="demoDeclineBtn">فروشنده رد می‌کند ✕</button>
+            </div>
+            <p class="demo-decline-warning" id="demoDeclineWarning" role="alert" hidden>⚠️ فروشنده درخواست پرداخت امن را رد کرد — این خودش یک علامت هشدار است؛ بهتر است خرید نکنید.</p>
+            <p class="demo-msg" id="demoRequestMsg" role="status"></p>
+          </div>
+        </div>
         <!-- Seller: create a payment link -->
-        <div class="demo-panel">
+        <div class="demo-panel" id="demoSellerPanel" hidden>
           <h3>۱) فروشنده: ساخت لینک پرداخت</h3>
           <form id="demoSellerForm">
             <label class="demo-field"><span>نام فروشنده</span>

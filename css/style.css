@@ -809,3 +809,26 @@ h1, h2, h3 { font-weight: 800; letter-spacing: -.02em; line-height: 1.4; }
 @media (max-width: 900px) {
   .settlement-card { padding: 1.6rem 1.2rem; }
 }
+
+/* ---------- Two entry paths (how it works) ---------- */
+.paths { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+.path-card { background: var(--glass); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1.3rem 1.4rem; }
+.path-card-buyer { border-color: rgba(45, 212, 191, .35); background: var(--grad-soft); }
+.path-icon { font-size: 1.6rem; display: block; margin-bottom: .5rem; }
+.path-card h3 { color: #fff; font-size: 1.05rem; margin-bottom: .4rem; }
+.path-card p { color: var(--muted); font-size: .93rem; line-height: 1.8; }
+.why-buyer { background: var(--glass-strong); border: 1px solid rgba(167, 139, 250, .3); border-radius: var(--radius-sm); padding: 1.2rem 1.4rem; margin-bottom: 1.6rem; }
+.why-buyer h3 { color: #fff; font-size: 1.05rem; margin-bottom: .4rem; }
+.why-buyer p { color: var(--muted); font-size: .95rem; line-height: 1.9; }
+@media (max-width: 700px) { .paths { grid-template-columns: 1fr; } }
+
+/* ---------- Demo role toggle + buyer request ---------- */
+.demo-role-toggle { display: flex; gap: .5rem; margin-bottom: 1.2rem; flex-wrap: wrap; }
+.demo-role-toggle button { font-family: var(--font); font-weight: 800; font-size: .95rem; cursor: pointer; padding: .7rem 1.3rem; border-radius: 999px; border: 2px solid var(--border); background: var(--glass); color: var(--ink); min-height: 48px; transition: all .2s; }
+.demo-role-toggle button.active { background: var(--grad); color: #04121a; border-color: transparent; box-shadow: var(--glow-mint); }
+.demo-request-box { margin-top: 1rem; background: rgba(45, 212, 191, .07); border: 1px solid rgba(45, 212, 191, .25); border-radius: var(--radius-sm); padding: 1rem 1.1rem; }
+.demo-request-box p { font-size: .92rem; color: #C7D2E4; }
+.demo-request-code { font-weight: 700; color: #fff !important; }
+.demo-dm { background: rgba(0, 0, 0, .35); border: 1px solid var(--border); border-radius: 14px; padding: .9rem 1rem; line-height: 1.9; white-space: pre-line; margin: .7rem 0; }
+.demo-decline-warning { background: var(--amber-soft); border: 1px solid rgba(251, 191, 36, .45); color: #FDE68A !important; border-radius: 14px; padding: .8rem 1rem; font-weight: 700; margin-top: .8rem; }
+.demo-copy-msg { color: var(--mint); font-weight: 700; font-size: .88rem; margin-top: .5rem; min-height: 1.3em; }

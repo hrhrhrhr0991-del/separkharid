@@ -452,9 +452,10 @@
   function legacyStatus(status) {
     return Engine ? (Engine.LEGACY_STATUS[status] || "created") : status;
   }
-  var demoStore = { orders: [], seq: 1000 };
+  var demoStore = { orders: [], requests: [], seq: 1000, reqSeq: 1000 };
   var demoFilter = "all";
   var demoCurrentCode = null;
+  var demoCurrentRequestCode = null;
   function demoStorage() {
     try { return window.localStorage; } catch (e) { return null; }
   }
@@ -471,8 +472,15 @@
            statuses, no ledger) through the engine. */
         if (Engine) demoStore.orders = demoStore.orders.map(function (o) { return Engine.migrateLegacyOrder(o); });
         if (!demoStore.seq) demoStore.seq = 1000;
+        /* Requests were added later: older stored data has none. */
+        if (!Array.isArray(demoStore.requests)) demoStore.requests = [];
+        if (Engine) {
+          demoStore.requests = demoStore.requests.map(function (r) { return Engine.migrateLegacyRequest(r); });
+          demoStore.requests.forEach(function (r) { Engine.checkRequestTimeouts(r, Date.now()); });
+        }
+        if (!demoStore.reqSeq) demoStore.reqSeq = 1000;
       }
-    } catch (e) { demoStore = { orders: [], seq: 1000 }; }
+    } catch (e) { demoStore = { orders: [], requests: [], seq: 1000, reqSeq: 1000 }; }
   }
   function demoSave() {
     var s = demoStorage();
@@ -554,9 +562,90 @@
     return all.filter(function (o) { return legacyStatus(o.status) === filter; }).map(demoView);
   }
   function demoReset() {
-    demoStore = { orders: [], seq: 1000 };
+    demoStore = { orders: [], requests: [], seq: 1000, reqSeq: 1000 };
     demoCurrentCode = null;
+    demoCurrentRequestCode = null;
     demoSave();
+  }
+
+  /* ---------- Buyer-initiated requests (demo API over the engine) ---------- */
+  var REQUEST_STATUS_LABELS = {
+    REQUESTED: "در انتظار پاسخ فروشنده",
+    ACCEPTED: "قبول شد — سفارش ساخته شد",
+    DECLINED: "رد شد",
+    EXPIRED: "منقضی شد (۲۴ ساعت بدون پاسخ)"
+  };
+  function demoRequestView(req) {
+    if (!req) return null;
+    var view = {};
+    for (var k in req) { if (Object.prototype.hasOwnProperty.call(req, k)) view[k] = req[k]; }
+    return view;
+  }
+  function demoFindRequestRaw(code) {
+    if (!code) return null;
+    code = String(code).trim().toUpperCase();
+    for (var i = 0; i < demoStore.requests.length; i++) {
+      if (demoStore.requests[i].code === code) return demoStore.requests[i];
+    }
+    return null;
+  }
+  function demoFindRequest(code) { return demoRequestView(demoFindRequestRaw(code)); }
+  function demoCreateRequest(sellerHandle, product, price, buyerName) {
+    price = parseInt(price, 10);
+    if (!isFinite(price) || price < 0) price = 0;
+    if (!Engine) return null;
+    demoStore.reqSeq += 1;
+    var req = Engine.createRequest({
+      code: "RQ-" + demoStore.reqSeq,
+      sellerHandle: sellerHandle, product: product, price: price, buyerName: buyerName
+    });
+    demoStore.requests.unshift(req);
+    demoSave();
+    return demoRequestView(req);
+  }
+  /* Seller accepts: the engine creates the order (CREATED) linked
+     to the request; the normal demo flow then continues from it. */
+  function demoAcceptRequest(code) {
+    var req = demoFindRequestRaw(code);
+    if (!req || !Engine) return null;
+    try {
+      demoKeyCounter += 1;
+      demoStore.seq += 1;
+      var res = Engine.acceptRequest(req, {
+        now: Date.now(), actor: "seller",
+        orderCode: "SK-" + demoStore.seq,
+        sellerStats: demoSellerStats(req.sellerHandle),
+        idempotencyKey: "demo-accept-" + code + "-" + demoKeyCounter
+      });
+      if (res.applied && res.order) {
+        demoStore.orders.unshift(res.order);
+        demoCurrentCode = res.order.code;
+        demoSave();
+        return demoView(res.order);
+      }
+      return null;
+    } catch (e) { return null; }
+  }
+  function demoDeclineRequest(code) {
+    var req = demoFindRequestRaw(code);
+    if (!req || !Engine) return null;
+    try {
+      demoKeyCounter += 1;
+      Engine.declineRequest(req, {
+        now: Date.now(), actor: "seller",
+        idempotencyKey: "demo-decline-" + code + "-" + demoKeyCounter
+      });
+      demoSave();
+      return demoRequestView(req);
+    } catch (e) { return null; }
+  }
+  function demoListRequests() { return demoStore.requests.map(demoRequestView); }
+  /* The ready-to-send DM text for a request (buyer → seller). */
+  function demoDmText(req) {
+    return "سلام، می‌خوام این خرید رو با پرداخت امن سپرخرید انجام بدم.\n" +
+      "کالا: " + req.product + " — قیمت: " + toFa(req.price) + " تومان (کارمزد ۱٪: " + toFa(req.fee) + " تومان)\n" +
+      "کد درخواست: " + req.code + "\n" +
+      "اگه قبول می‌کنی، لینک پرداخت امن رو بفرست.";
   }
 
   /* Demo UI */
@@ -657,7 +746,7 @@
     var ledgerBox = document.getElementById("demoLedgerBox");
     var ledgerList = document.getElementById("demoLedgerList");
     if (ledgerBox && ledgerList) {
-      var EV_FA = { ORDER_CREATED: "ساخت سفارش", PAY: "پرداخت", SHIP: "ارسال", MARK_DELIVERED: "تحویل", CONFIRM: "تایید و آزادسازی", DISPUTE: "اعتراض", START_ARBITRATION: "شروع داوری", ARBITRATE: "رای داوری", CANCEL: "لغو", TIMEOUT: "مهلت", MIGRATED: "مهاجرت" };
+      var EV_FA = { ORDER_CREATED: "ساخت سفارش", REQUEST_CREATED: "ثبت درخواست پرداخت امن", REQUEST_ACCEPTED: "قبول درخواست — ساخت سفارش", PAY: "پرداخت", SHIP: "ارسال", MARK_DELIVERED: "تحویل", CONFIRM: "تایید و آزادسازی", DISPUTE: "اعتراض", START_ARBITRATION: "شروع داوری", ARBITRATE: "رای داوری", CANCEL: "لغو", TIMEOUT: "مهلت", MIGRATED: "مهاجرت" };
       ledgerList.innerHTML = "";
       (order.ledger || []).slice(-3).forEach(function (e) {
         var li = document.createElement("li");
@@ -761,6 +850,101 @@
         navigator.clipboard.writeText(link).then(done, function () { if (demoCopyMsg) demoCopyMsg.textContent = "لینک: " + link; });
       } else if (demoCopyMsg) { demoCopyMsg.textContent = "لینک: " + link; }
     });
+  }
+  /* ---------- Buyer / seller role toggle ---------- */
+  var demoRoleBuyerBtn = document.getElementById("demoRoleBuyer");
+  var demoRoleSellerBtn = document.getElementById("demoRoleSeller");
+  var demoSellerPanel = document.getElementById("demoSellerPanel");
+  var demoBuyerRequestPanel = document.getElementById("demoBuyerRequestPanel");
+  function demoSetRole(role) {
+    var buyer = role !== "seller";
+    if (demoRoleBuyerBtn) { demoRoleBuyerBtn.classList.toggle("active", buyer); demoRoleBuyerBtn.setAttribute("aria-pressed", buyer ? "true" : "false"); }
+    if (demoRoleSellerBtn) { demoRoleSellerBtn.classList.toggle("active", !buyer); demoRoleSellerBtn.setAttribute("aria-pressed", !buyer ? "true" : "false"); }
+    if (demoBuyerRequestPanel) demoBuyerRequestPanel.hidden = !buyer;
+    if (demoSellerPanel) demoSellerPanel.hidden = buyer;
+  }
+  if (demoRoleBuyerBtn) demoRoleBuyerBtn.addEventListener("click", function () { demoSetRole("buyer"); });
+  if (demoRoleSellerBtn) demoRoleSellerBtn.addEventListener("click", function () { demoSetRole("seller"); });
+
+  /* ---------- Buyer request form ---------- */
+  var demoRequestForm = document.getElementById("demoRequestForm");
+  var demoRequestBox = document.getElementById("demoRequestBox");
+  function demoShowRequest(req) {
+    if (!demoRequestBox || !req) return;
+    demoCurrentRequestCode = req.code;
+    var codeEl = document.getElementById("demoRequestCode");
+    var statusEl = document.getElementById("demoRequestStatus");
+    var dmEl = document.getElementById("demoDmText");
+    var warnEl = document.getElementById("demoDeclineWarning");
+    var msgEl = document.getElementById("demoRequestMsg");
+    if (codeEl) codeEl.textContent = req.code;
+    if (statusEl) statusEl.textContent = REQUEST_STATUS_LABELS[req.status] || req.status;
+    if (dmEl) dmEl.textContent = demoDmText(req);
+    if (warnEl) warnEl.hidden = req.status !== "DECLINED";
+    if (msgEl) msgEl.textContent = "";
+    var dmCopy = document.getElementById("demoDmCopyMsg");
+    if (dmCopy) dmCopy.textContent = "";
+    demoRequestBox.hidden = false;
+  }
+  if (demoRequestForm) {
+    demoRequestForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var seller = document.getElementById("demoReqSeller").value;
+      var product = document.getElementById("demoReqProduct").value;
+      var price = document.getElementById("demoReqPrice").value;
+      var buyer = document.getElementById("demoReqBuyer").value;
+      var req = demoCreateRequest(seller, product, price, buyer);
+      if (!req) return;
+      demoShowRequest(req);
+      if (demoRequestBox && typeof demoRequestBox.scrollIntoView === "function") demoRequestBox.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "nearest" });
+    });
+  }
+  var demoCopyDmBtn = document.getElementById("demoCopyDmBtn");
+  if (demoCopyDmBtn) {
+    demoCopyDmBtn.addEventListener("click", function () {
+      var dmEl = document.getElementById("demoDmText");
+      var msgEl = document.getElementById("demoDmCopyMsg");
+      var text = dmEl ? dmEl.textContent : "";
+      function done() { if (msgEl) msgEl.textContent = "✓ پیام دایرکت کپی شد."; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { if (msgEl) msgEl.textContent = text; });
+      } else if (msgEl) { msgEl.textContent = text; }
+    });
+  }
+  var demoAcceptBtn = document.getElementById("demoAcceptBtn");
+  if (demoAcceptBtn) {
+    demoAcceptBtn.addEventListener("click", function () {
+      if (!demoCurrentRequestCode) return;
+      var order = demoAcceptRequest(demoCurrentRequestCode);
+      var msgEl = document.getElementById("demoRequestMsg");
+      var statusEl = document.getElementById("demoRequestStatus");
+      if (order) {
+        if (statusEl) statusEl.textContent = REQUEST_STATUS_LABELS.ACCEPTED;
+        if (msgEl) msgEl.textContent = "✅ فروشنده درخواست را قبول کرد — سفارش " + order.code + " ساخته شد؛ حالا از پنل خریدار پرداخت کنید.";
+        demoRefresh();
+        var detail = document.getElementById("demoOrderDetail");
+        if (detail && typeof detail.scrollIntoView === "function") detail.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "nearest" });
+      } else if (msgEl) { msgEl.textContent = "این درخواست دیگر قابل قبول نیست."; }
+    });
+  }
+  var demoDeclineBtn = document.getElementById("demoDeclineBtn");
+  if (demoDeclineBtn) {
+    demoDeclineBtn.addEventListener("click", function () {
+      if (!demoCurrentRequestCode) return;
+      var req = demoDeclineRequest(demoCurrentRequestCode);
+      var statusEl = document.getElementById("demoRequestStatus");
+      var warnEl = document.getElementById("demoDeclineWarning");
+      if (req) {
+        if (statusEl) statusEl.textContent = REQUEST_STATUS_LABELS.DECLINED;
+        if (warnEl) warnEl.hidden = false;
+      }
+      demoSave();
+    });
+  }
+  /* Restore the latest pending request after a reload. */
+  if (demoStore.requests.length) {
+    var latest = demoStore.requests[0];
+    if (latest && latest.status === "REQUESTED") demoShowRequest(latest);
   }
   /* Copy settlement card number: digits are read from the page (never hardcoded here). */
   document.addEventListener("click", function (e) {
@@ -875,6 +1059,7 @@
     demoResetBtn.addEventListener("click", function () {
       demoReset();
       if (demoLinkBox) demoLinkBox.hidden = true;
+      if (demoRequestBox) demoRequestBox.hidden = true;
       demoSetMsg(demoBuyerMsg, "");
       demoRefresh();
     });
@@ -889,7 +1074,10 @@
     demo: {
       create: demoCreate, pay: demoPay, ship: demoShip, confirm: demoConfirm,
       dispute: demoDispute, refund: demoRefund, list: demoList, reset: demoReset,
-      find: demoFind, open: demoOpenOrder, labels: DEMO_STATUS_LABELS, key: DEMO_KEY
+      find: demoFind, open: demoOpenOrder, labels: DEMO_STATUS_LABELS, key: DEMO_KEY,
+      createRequest: demoCreateRequest, acceptRequest: demoAcceptRequest,
+      declineRequest: demoDeclineRequest, findRequest: demoFindRequest,
+      listRequests: demoListRequests, dmText: demoDmText, setRole: demoSetRole
     }
   };
 

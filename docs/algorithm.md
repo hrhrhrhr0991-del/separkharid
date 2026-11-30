@@ -141,3 +141,44 @@ status is mapped to the engine state, missing fields are filled,
 and one `MIGRATED` ledger entry records the old status. The
 localStorage key is unchanged (`separekharid_demo_orders_v1`), so
 existing demo orders keep loading.
+
+## 9. Buyer-initiated requests
+
+The natural entry path: the buyer asks for secure payment instead
+of waiting for the seller to offer it. A seller offering secure
+payment can look suspicious and work against them; a buyer asking
+costs the seller nothing. An honest seller accepts — acceptance
+itself is a sign of trust. A seller who declines is itself a
+warning sign, and no money should be sent to them by card-to-card.
+
+Request states: `REQUESTED, ACCEPTED, DECLINED, EXPIRED`.
+Terminal states: `ACCEPTED, DECLINED, EXPIRED`.
+
+```
+REQUESTED ──ACCEPT──▶ ACCEPTED ──(creates order)──▶ order CREATED
+    │
+    ├──DECLINE──▶ DECLINED   (no order, no money moves)
+    └──24h without an answer──▶ EXPIRED
+```
+
+- `createRequest({ sellerHandle, product, price, buyerName })` →
+  request `RQ-1001, RQ-1002, …` in state `REQUESTED`, with
+  `expiresAt = createdAt + 24h`. The request carries the same fee
+  preview as the order it may become (1%, min 2,000, no cap); the
+  fee is only charged when the order is paid.
+- `acceptRequest(request, { orderCode })` → `ACCEPTED` and creates
+  a normal order (`CREATED`, same fee rules) linked both ways
+  (`request.orderCode` / `order.requestCode`). The order's ledger
+  records `REQUEST_ACCEPTED` with the request code.
+- `declineRequest(request)` → `DECLINED`. No order, no money.
+- `checkRequestTimeouts(request, now)`: `REQUESTED` past
+  `expiresAt` → `EXPIRED`. Idempotent.
+- Every request transition is validated (`INVALID_TRANSITION`
+  otherwise), idempotent via the same key contract as §5, and
+  appended to the request's own audit ledger
+  (`REQUEST_CREATED, ACCEPT, DECLINE, TIMEOUT`).
+- `migrateLegacyRequest()` migrates stored requests the same way
+  §8 migrates orders. The demo's localStorage shape is extended
+  (`{ orders, requests, seq, reqSeq }`) under the same key
+  (`separekharid_demo_orders_v1`); old data without `requests`
+  loads with an empty request list.

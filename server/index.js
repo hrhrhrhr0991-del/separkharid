@@ -33,16 +33,20 @@ const PORT = Number(process.env.PORT || 3000);
 const DATA_FILE = process.env.SEPARE_DATA_FILE || path.join(__dirname, "data.json");
 
 /* ---------------- Store (JSON file) ---------------- */
-let store = { orders: [], seq: 1000 };
+let store = { orders: [], requests: [], seq: 1000, reqSeq: 1000 };
 function loadStore() {
   try {
     const raw = fs.readFileSync(DATA_FILE, "utf8");
     const data = JSON.parse(raw);
-    if (data && Array.isArray(data.orders)) store = data;
+    if (data && Array.isArray(data.orders)) {
+      store = data;
+      if (!Array.isArray(store.requests)) store.requests = [];
+      if (!store.reqSeq) store.reqSeq = 1000;
+    }
   } catch (e) {
     /* No data file yet (or unreadable): start empty. data.json is
        gitignored — it is runtime state, never committed. */
-    store = { orders: [], seq: 1000 };
+    store = { orders: [], requests: [], seq: 1000, reqSeq: 1000 };
   }
 }
 function saveStore() {
@@ -54,10 +58,19 @@ function findOrder(code) {
   const c = String(code || "").trim().toUpperCase();
   return store.orders.find((o) => o.code === c) || null;
 }
+function findRequest(code) {
+  const c = String(code || "").trim().toUpperCase();
+  return store.requests.find((r) => r.code === c) || null;
+}
 function publicOrder(order) {
   /* The ledger and risk are part of the public contract; the
      idempotency key map is internal and is stripped from responses. */
   const copy = Object.assign({}, order);
+  delete copy.idempotencyKeys;
+  return copy;
+}
+function publicRequest(req) {
+  const copy = Object.assign({}, req);
   delete copy.idempotencyKeys;
   return copy;
 }
@@ -127,6 +140,63 @@ async function handle(req, res) {
       store.orders.unshift(order);
       saveStore();
       return sendJson(res, 201, publicOrder(order));
+    } catch (err) { return engineErrorToHttp(res, err); }
+  }
+
+  /* POST /requests — buyer requests secure payment (RQ-XXXX). */
+  if (method === "POST" && parts.length === 1 && parts[0] === "requests") {
+    const body = await readBody(req);
+    try {
+      store.reqSeq += 1;
+      const code = "RQ-" + store.reqSeq;
+      const request = Engine.createRequest({
+        code: code,
+        sellerHandle: body.sellerHandle,
+        product: body.product,
+        price: body.price,
+        buyerName: body.buyerName,
+      });
+      store.requests.unshift(request);
+      saveStore();
+      return sendJson(res, 201, publicRequest(request));
+    } catch (err) { return engineErrorToHttp(res, err); }
+  }
+
+  /* GET /requests/:code */
+  if (method === "GET" && parts.length === 2 && parts[0] === "requests") {
+    const request = findRequest(parts[1]);
+    if (!request) return sendError(res, 404, "NOT_FOUND", "request not found");
+    Engine.checkRequestTimeouts(request, Date.now());
+    saveStore();
+    return sendJson(res, 200, publicRequest(request));
+  }
+
+  /* POST /requests/:code/accept — seller accepts, order is created. */
+  if (method === "POST" && parts.length === 3 && parts[0] === "requests" && parts[2] === "accept") {
+    const request = findRequest(parts[1]);
+    if (!request) return sendError(res, 404, "NOT_FOUND", "request not found");
+    const body = await readBody(req);
+    const opts = { now: Date.now(), actor: body.actor || "seller", idempotencyKey: idemKey };
+    try {
+      store.seq += 1;
+      opts.orderCode = "SK-" + store.seq;
+      const result = Engine.acceptRequest(request, opts);
+      if (result.applied && result.order) store.orders.unshift(result.order);
+      saveStore();
+      return sendJson(res, 200, { request: publicRequest(request), order: result.order ? publicOrder(result.order) : null, applied: result.applied, duplicate: !!result.duplicate });
+    } catch (err) { return engineErrorToHttp(res, err); }
+  }
+
+  /* POST /requests/:code/decline — seller declines, no order. */
+  if (method === "POST" && parts.length === 3 && parts[0] === "requests" && parts[2] === "decline") {
+    const request = findRequest(parts[1]);
+    if (!request) return sendError(res, 404, "NOT_FOUND", "request not found");
+    const body = await readBody(req);
+    const opts = { now: Date.now(), actor: body.actor || "seller", idempotencyKey: idemKey };
+    try {
+      const result = Engine.declineRequest(request, opts);
+      saveStore();
+      return sendJson(res, 200, Object.assign(publicRequest(request), { applied: result.applied, duplicate: !!result.duplicate }));
     } catch (err) { return engineErrorToHttp(res, err); }
   }
 

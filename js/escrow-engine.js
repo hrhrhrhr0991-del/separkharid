@@ -26,6 +26,17 @@
  *   DELIVERED → RELEASED (72h inspection, auto-release),
  *   DISPUTED/ARBITRATION → auto-arbitrated after 48h evidence window.
  *
+ * BUYER-INITIATED REQUESTS (the natural entry path)
+ *   A buyer can request secure payment from a seller instead of
+ *   waiting for the seller to offer it: a seller offering it can
+ *   look suspicious and work against them, while a buyer asking
+ *   costs the seller nothing — an honest seller accepts, and
+ *   acceptance itself is a sign of trust. A seller who declines
+ *   is itself a warning sign.
+ *   REQUESTED → ACCEPTED (creates a normal order, CREATED) |
+ *   DECLINED | EXPIRED (24h without an answer).
+ *   See createRequest / acceptRequest / declineRequest below.
+ *
  * FEE RULE
  *   fee = max(1% of price, 2000) Toman, paid by the buyer.
  *   There is NO maximum cap: the fee is always exactly 1% of the
@@ -85,8 +96,34 @@
     UNPAID_ORDER_MS: 24 * 60 * 60 * 1000,       // CREATED → EXPIRED after 24h unpaid
     SHIP_DEADLINE_MS: 7 * 24 * 60 * 60 * 1000,  // PAID_HELD → EXPIRED if not shipped in 7 days
     INSPECTION_MS: 72 * 60 * 60 * 1000,         // DELIVERED → RELEASED after 72h inspection
-    EVIDENCE_MS: 48 * 60 * 60 * 1000            // DISPUTED/ARBITRATION → auto-decide after 48h
+    EVIDENCE_MS: 48 * 60 * 60 * 1000,           // DISPUTED/ARBITRATION → auto-decide after 48h
+    REQUEST_MS: 24 * 60 * 60 * 1000             // REQUESTED → EXPIRED after 24h without an answer
   };
+
+  /* Buyer-initiated secure-payment requests. A request is the
+     buyer's ask; it becomes an order only when the seller accepts. */
+  var REQUEST_STATES = {
+    REQUESTED: "REQUESTED",
+    ACCEPTED: "ACCEPTED",
+    DECLINED: "DECLINED",
+    EXPIRED: "EXPIRED"
+  };
+
+  var REQUEST_EVENTS = {
+    REQUEST_CREATED: "REQUEST_CREATED",
+    ACCEPT: "ACCEPT",
+    DECLINE: "DECLINE",
+    TIMEOUT: "TIMEOUT"
+  };
+
+  var REQUEST_TRANSITIONS = {
+    REQUESTED: { ACCEPT: "ACCEPTED", DECLINE: "DECLINED" },
+    ACCEPTED: {},
+    DECLINED: {},
+    EXPIRED: {}
+  };
+
+  var REQUEST_TERMINAL_STATES = ["ACCEPTED", "DECLINED", "EXPIRED"];
 
   /* Legacy (lowercase) status names used by the demo UI and its tests. */
   var LEGACY_STATUS = {
@@ -494,14 +531,189 @@
     return order;
   }
 
+  /* ---------------- Buyer-initiated requests ---------------- */
+  /**
+   * A buyer asks a seller for secure payment.
+   * createRequest({ sellerHandle, product, price, buyerName })
+   * → request in state REQUESTED, expires 24h after creation.
+   * The request carries the same fee preview as the order it may
+   * become (1%, min 2,000, no cap) so the buyer sees the cost
+   * up front; the fee is only charged when the order is paid.
+   */
+  function createRequest(input, opts) {
+    var now = (opts && opts.now) || Date.now();
+    input = input || {};
+    var sellerHandle = String(input.sellerHandle || input.seller || "").trim();
+    var product = String(input.product || "").trim();
+    var price = Math.floor(Number(input.price));
+    var buyerName = String(input.buyerName || "").trim() || "خریدار";
+    if (!sellerHandle) throw EngineError("VALIDATION", "sellerHandle is required");
+    if (!product) throw EngineError("VALIDATION", "product is required");
+    if (!isFiniteNumber(price) || price < 0) throw EngineError("VALIDATION", "price must be a non-negative number");
+    var totals = calcTotals(price);
+    var req = {
+      id: input.id || input.code || ("RQ-" + now),
+      code: input.code || input.id || ("RQ-" + now),
+      sellerHandle: sellerHandle,
+      seller: sellerHandle,
+      buyerName: buyerName,
+      product: product,
+      price: totals.price,
+      fee: totals.fee,
+      total: totals.total,
+      payout: totals.payout,
+      status: REQUEST_STATES.REQUESTED,
+      orderCode: null,
+      createdAt: now,
+      expiresAt: now + TIMEOUTS.REQUEST_MS,
+      respondedAt: null,
+      ledger: [],
+      idempotencyKeys: {}
+    };
+    /* ledgerEntry only needs .ledger and .code — it works for requests. */
+    ledgerEntry(req, REQUEST_EVENTS.REQUEST_CREATED, null, REQUEST_STATES.REQUESTED, { now: now, actor: "buyer" });
+    return req;
+  }
+
+  /* Core request transition: same idempotency contract as orders
+     (key checked before validity; replay → duplicate; key reused
+     for a different event → conflict). */
+  function requestTransition(req, event, opts) {
+    if (!req || typeof req !== "object") throw EngineError("VALIDATION", "request is required");
+    if (!REQUEST_EVENTS[event]) throw EngineError("VALIDATION", "unknown request event: " + event);
+    opts = opts || {};
+    var now = opts.now || Date.now();
+    var from = req.status;
+    var allowed = REQUEST_TRANSITIONS[from] || {};
+    var key = opts.idempotencyKey || null;
+    if (key) {
+      var seen = req.idempotencyKeys[key];
+      if (seen) {
+        if (seen.event !== event) {
+          throw EngineError("IDEMPOTENCY_KEY_CONFLICT", "idempotency key was already used for event " + seen.event);
+        }
+        return { request: req, applied: false, duplicate: true, to: req.status };
+      }
+    }
+    if (!Object.prototype.hasOwnProperty.call(allowed, event)) {
+      throw EngineError("INVALID_TRANSITION", "request event " + event + " is not allowed from state " + from);
+    }
+    var to = allowed[event];
+    req.status = to;
+    req.respondedAt = now;
+    ledgerEntry(req, event, from, to, { now: now, actor: opts.actor || "seller", idempotencyKey: key });
+    if (key) req.idempotencyKeys[key] = { event: event, to: to, at: now };
+    return { request: req, applied: true, duplicate: false, to: to };
+  }
+
+  /**
+   * Seller accepts: REQUESTED → ACCEPTED, and a normal order is
+   * created (CREATED state, same fee rules) linked both ways
+   * (request.orderCode / order.requestCode). Accepting is itself
+   * the trust signal — the seller agrees to be held to escrow.
+   * opts.orderCode may be supplied by the caller (demo/server
+   * sequences); otherwise one is generated.
+   */
+  function acceptRequest(req, opts) {
+    opts = opts || {};
+    var res = requestTransition(req, REQUEST_EVENTS.ACCEPT, opts);
+    if (!res.applied) {
+      return { request: req, order: null, applied: false, duplicate: true, orderCode: req.orderCode, to: res.to };
+    }
+    var orderCode = opts.orderCode || ("SK-" + (opts.now || Date.now()));
+    var order = createOrder({
+      code: orderCode,
+      seller: req.sellerHandle,
+      product: req.product,
+      price: req.price,
+      sellerStats: opts.sellerStats || {}
+    }, opts);
+    order.requestCode = req.code;
+    order.buyerName = req.buyerName;
+    ledgerEntry(order, "REQUEST_ACCEPTED", null, STATES.CREATED, { now: opts.now || Date.now(), actor: opts.actor || "seller", meta: { requestCode: req.code } });
+    req.orderCode = order.code;
+    return { request: req, order: order, applied: true, duplicate: false, orderCode: order.code, to: "ACCEPTED" };
+  }
+
+  /**
+   * Seller declines: REQUESTED → DECLINED. No order is created
+   * and no money moves. The decline itself is the warning sign:
+   * a seller who will not accept secure payment should not be
+   * paid by card-to-card either.
+   */
+  function declineRequest(req, opts) {
+    var res = requestTransition(req, REQUEST_EVENTS.DECLINE, opts);
+    return { request: req, applied: res.applied, duplicate: res.duplicate, to: res.to };
+  }
+
+  /* REQUESTED past its 24h expiry → EXPIRED. Idempotent. */
+  function checkRequestTimeouts(req, now) {
+    now = now || Date.now();
+    var applied = [];
+    if (req && req.status === REQUEST_STATES.REQUESTED && now >= req.expiresAt) {
+      var from = req.status;
+      req.status = REQUEST_STATES.EXPIRED;
+      ledgerEntry(req, REQUEST_EVENTS.TIMEOUT, from, REQUEST_STATES.EXPIRED, { now: now, actor: "system", meta: { reason: "REQUEST_EXPIRED" } });
+      applied.push({ event: REQUEST_EVENTS.TIMEOUT, from: from, to: REQUEST_STATES.EXPIRED });
+    }
+    return { request: req, applied: applied };
+  }
+
+  function isRequestTerminal(status) { return REQUEST_TERMINAL_STATES.indexOf(status) !== -1; }
+
+  var LEGACY_REQUEST_STATUS = {
+    requested: REQUEST_STATES.REQUESTED,
+    accepted: REQUEST_STATES.ACCEPTED,
+    declined: REQUEST_STATES.DECLINED,
+    expired: REQUEST_STATES.EXPIRED
+  };
+
+  function migrateLegacyRequest(old) {
+    if (!old || typeof old !== "object") throw EngineError("VALIDATION", "request is required");
+    if (old.status && REQUEST_STATES[old.status]) {
+      old.ledger = Array.isArray(old.ledger) ? old.ledger : [];
+      old.idempotencyKeys = old.idempotencyKeys || {};
+      old.sellerHandle = old.sellerHandle || old.seller || "";
+      old.buyerName = old.buyerName || "خریدار";
+      return old;
+    }
+    var now = Date.now();
+    var req = {
+      id: old.code || old.id || ("RQ-" + now),
+      code: old.code || old.id || ("RQ-" + now),
+      sellerHandle: old.sellerHandle || old.seller || "",
+      seller: old.sellerHandle || old.seller || "",
+      buyerName: old.buyerName || "خریدار",
+      product: old.product || "کالا",
+      price: old.price || 0,
+      fee: old.fee != null ? old.fee : calcFee(old.price || 0),
+      total: old.total != null ? old.total : (old.price || 0) + calcFee(old.price || 0),
+      payout: old.price || 0,
+      status: LEGACY_REQUEST_STATUS[old.status] || REQUEST_STATES.REQUESTED,
+      orderCode: old.orderCode || null,
+      createdAt: old.createdAt || now,
+      expiresAt: old.expiresAt || now + TIMEOUTS.REQUEST_MS,
+      respondedAt: old.respondedAt || null,
+      ledger: [],
+      idempotencyKeys: {}
+    };
+    ledgerEntry(req, "MIGRATED", null, req.status, { now: now, actor: "system", meta: { fromLegacyStatus: old.status || null } });
+    return req;
+  }
+
   /* ---------------- Public API ---------------- */
   return {
     VERSION: VERSION,
     FEE_RATE: FEE_RATE, FEE_MIN: FEE_MIN, FEE_MAX: null, // no cap
     STATES: STATES, EVENTS: EVENTS, TIMEOUTS: TIMEOUTS,
+    REQUEST_STATES: REQUEST_STATES, REQUEST_EVENTS: REQUEST_EVENTS,
     LEGACY_STATUS: LEGACY_STATUS, TRANSITIONS: TRANSITIONS,
     calcFee: calcFee, calcTotals: calcTotals,
     createOrder: createOrder, transition: transition,
+    createRequest: createRequest, acceptRequest: acceptRequest,
+    declineRequest: declineRequest, checkRequestTimeouts: checkRequestTimeouts,
+    isRequestTerminal: isRequestTerminal,
+    migrateLegacyRequest: migrateLegacyRequest,
     pay: pay, ship: ship, markDelivered: markDelivered, confirm: confirm,
     dispute: dispute, startArbitration: startArbitration,
     arbitrate: arbitrate, cancel: cancel, checkTimeouts: checkTimeouts,

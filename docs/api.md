@@ -51,6 +51,36 @@ of applying the event twice.
 States: `CREATED, PAID_HELD, SHIPPED, DELIVERED, RELEASED, DISPUTED,
 ARBITRATION, REFUNDED, EXPIRED, CANCELLED`.
 
+Request states: `REQUESTED, ACCEPTED, DECLINED, EXPIRED`.
+
+## Request object
+
+```json
+{
+  "id": "RQ-1001",
+  "code": "RQ-1001",
+  "sellerHandle": "@modelina",
+  "buyerName": "علی",
+  "product": "کفش کتانی",
+  "price": 400000,
+  "fee": 4000,
+  "total": 404000,
+  "payout": 400000,
+  "status": "REQUESTED",
+  "orderCode": null,
+  "createdAt": 1764500000000,
+  "expiresAt": 1764586400000,
+  "respondedAt": null,
+  "ledger": [
+    { "seq": 1, "id": "RQ-1001-1", "event": "REQUEST_CREATED", "from": null, "to": "REQUESTED", "at": 1764500000000, "actor": "buyer", "meta": {} }
+  ]
+}
+```
+
+The fee preview on a request is the same rule as on an order
+(1%, min 2,000 Toman, no cap); it is only charged when the
+resulting order is paid.
+
 ## Endpoints
 
 ### GET /health
@@ -143,3 +173,36 @@ Timeouts: unpaid `CREATED` for 24h → `EXPIRED`; `PAID_HELD`
 without shipping for 7 days → `EXPIRED` (full refund); `DELIVERED`
 for 72h → `RELEASED`; `DISPUTED`/`ARBITRATION` for 48h →
 auto-arbitrated from the recorded evidence.
+
+### POST /requests — buyer requests secure payment
+
+Request:
+
+```json
+{ "sellerHandle": "@modelina", "product": "کفش کتانی", "price": 400000, "buyerName": "علی" }
+```
+
+Response: `201`, the request object (status `REQUESTED`, code
+`RQ-1001`, expires 24h after creation). This is the buyer-initiated
+entry path: the buyer sends the request code to the seller in
+Instagram DM; the seller answers from their own app.
+
+### GET /requests/:code — get one request
+
+Response: `200`, the request object. A due 24h timeout is applied
+first (`REQUESTED` → `EXPIRED`). Unknown code: `404 NOT_FOUND`.
+
+### POST /requests/:code/accept — seller accepts
+
+`REQUESTED → ACCEPTED`, and a normal order is created (status
+`CREATED`, same fee rules) linked to the request
+(`request.orderCode` / `order.requestCode`). Response: `200`,
+`{ "request": { ... }, "order": { ... } }`. Accepting is itself
+the trust signal. From a non-`REQUESTED` state: `409
+INVALID_TRANSITION`.
+
+### POST /requests/:code/decline — seller declines
+
+`REQUESTED → DECLINED`. No order is created and no money moves.
+Response: `200`, the request object. A decline is itself a warning
+sign for the buyer: do not pay such a seller by card-to-card.
