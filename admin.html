@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>پنل ادمین | سپرخرید</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="پنل ادمین سپرخرید — بررسی واریزها، پیگیری سفارش‌ها، تسویه و داوری.">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Estedad:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="aurora" aria-hidden="true">
+  <span class="orb orb-1"></span>
+  <span class="orb orb-2"></span>
+  <span class="orb orb-3"></span>
+  <span class="orb orb-4"></span>
+  <span class="orb orb-5"></span>
+  <span class="orb orb-6"></span>
+  <span class="aurora-grid"></span>
+</div>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a href="index.html" class="brand">
+      <img src="assets/logo/logo-mark.svg" alt="لوگوی سپرخرید" width="32" height="32">
+      <span class="brand-name">سپرخرید</span>
+    </a>
+    <span class="admin-title">پنل ادمین</span>
+    <nav class="main-nav" aria-label="منوی اصلی">
+      <a href="index.html">بازگشت به سایت</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container admin-wrap">
+
+  <!-- Passcode gate: a soft lock on this device only, not real security. -->
+  <section id="adminGate" class="admin-gate glass" aria-label="ورود به پنل ادمین">
+    <h1>ورود به پنل ادمین</h1>
+    <p id="adminGateText">برای باز کردن پنل، یک رمز عبور انتخاب کنید. این رمز فقط روی همین دستگاه ذخیره می‌شود.</p>
+    <form id="adminPassForm">
+      <label class="demo-field"><span id="adminPassLabel">رمز عبور پنل</span>
+        <input type="password" id="adminPassInput" dir="ltr" autocomplete="off" minlength="4" maxlength="64" required>
+      </label>
+      <label class="demo-field" id="adminPassConfirmWrap"><span>تکرار رمز عبور</span>
+        <input type="password" id="adminPassConfirm" dir="ltr" autocomplete="off" minlength="4" maxlength="64">
+      </label>
+      <button type="submit" class="btn btn-primary" id="adminPassBtn">ثبت رمز و ورود</button>
+      <p class="reg-msg" id="adminPassMsg" role="status"></p>
+    </form>
+    <p class="small-note">این قفل فقط روی همین دستگاه و مرورگر است و امنیت واقعی ندارد؛ هر کسی به این دستگاه دسترسی داشته باشد می‌تواند وارد پنل شود. رمز را جایی امن نگه دارید.</p>
+  </section>
+
+  <div id="adminApp" hidden>
+    <p class="admin-honest">⚠️ جریان واقعی دستی: واریزها کارت‌به‌کارت است و هر واریز را شما دستی در بانک تطبیق می‌دهید — درگاه پرداخت و تایید خودکار بانکی وجود ندارد. کارت تسویه، حساب امانی بانکی رسمی نیست و مجوزی از بانک مرکزی / شاپرک ادعا نمی‌شود. داده‌ها فقط روی همین دستگاه ذخیره می‌شوند؛ سرور مشترکی وجود ندارد.</p>
+
+    <div class="admin-topbar">
+      <h1>داشبورد ادمین</h1>
+      <button type="button" class="btn btn-ghost btn-sm" id="adminLockBtn">🔒 قفل پنل</button>
+    </div>
+    <div class="admin-stats" id="adminStats"></div>
+
+    <section class="admin-section">
+      <h2>موارد نیازمند توجه</h2>
+      <ul id="adminAttention" class="admin-attention"></ul>
+    </section>
+
+    <section class="admin-section">
+      <h2>چک‌لیست روزانه</h2>
+      <p class="small-note">از راهنمای عملیات روزانه (§۶) — تیک‌ها فقط روی همین دستگاه ذخیره می‌شوند و هر روز تازه می‌شوند.</p>
+      <div id="adminChecklist" class="admin-checklist"></div>
+    </section>
+
+    <section class="admin-section">
+      <h2>ساخت سفارش دستی</h2>
+      <p class="small-note">وقتی خریدار و فروشنده در دایرکت به توافق رسیدند و واریز انجام شد، سفارش را اینجا از روی جزئیات دایرکت بسازید.</p>
+      <form id="adminCreateForm" class="admin-form" novalidate>
+        <label class="demo-field"><span>نام فروشنده</span>
+          <input type="text" id="adminCreateSeller" placeholder="مثلاً فروشگاه مدلینا" maxlength="60" required>
+        </label>
+        <label class="demo-field"><span>نام کالا</span>
+          <input type="text" id="adminCreateProduct" placeholder="مثلاً کفش کتانی" maxlength="80" required>
+        </label>
+        <label class="demo-field"><span>مبلغ کالا (تومان)</span>
+          <input type="number" id="adminCreatePrice" min="0" step="1000" value="400000" inputmode="numeric" required>
+        </label>
+        <label class="demo-field"><span>شماره پیگیری بانکی (اختیاری — اگر خریدار فرستاده)</span>
+          <input type="text" id="adminCreateReceiptRef" dir="ltr" inputmode="numeric" placeholder="حداقل ۶ رقم">
+        </label>
+        <label class="receipt-file-label" for="adminCreateReceiptFile">تصویر رسید (اختیاری — نسخه‌ای که از دایرکت گرفتید)</label>
+        <input type="file" id="adminCreateReceiptFile" class="receipt-file-input" accept="image/*">
+        <img id="adminCreateReceiptPreview" class="receipt-preview" alt="پیش‌نمایش تصویر رسید" hidden>
+        <button type="submit" class="btn btn-primary">ساخت سفارش</button>
+        <p class="reg-msg" id="adminCreateMsg" role="status"></p>
+      </form>
+    </section>
+
+    <section class="admin-section">
+      <h2>سفارش‌ها</h2>
+      <div class="demo-filters" id="adminFilters" role="group" aria-label="فیلتر سفارش‌ها">
+        <button type="button" data-admin-filter="all" class="active">همه</button>
+        <button type="button" data-admin-filter="created">در انتظار پرداخت</button>
+        <button type="button" data-admin-filter="held">در امانت</button>
+        <button type="button" data-admin-filter="shipped">ارسال‌شده</button>
+        <button type="button" data-admin-filter="delivered">تحویل‌شده</button>
+        <button type="button" data-admin-filter="released">آزاد شده</button>
+        <button type="button" data-admin-filter="disputed">در داوری</button>
+        <button type="button" data-admin-filter="refunded">بازپرداخت‌شده</button>
+      </div>
+      <div id="adminOrderList" class="admin-order-list"></div>
+      <p id="adminOrdersEmpty" class="small-note" hidden>هنوز سفارشی نیست.</p>
+      <div id="adminDetail" class="admin-detail" hidden></div>
+    </section>
+
+    <section class="admin-section">
+      <h2>درخواست‌های خریدار</h2>
+      <div id="adminRequests" class="admin-requests"></div>
+      <p id="adminRequestsEmpty" class="small-note" hidden>درخواستی ثبت نشده است.</p>
+    </section>
+
+    <section class="admin-section">
+      <h2>فروشنده‌ها</h2>
+      <div id="adminSellers" class="admin-sellers"></div>
+      <p id="adminSellersEmpty" class="small-note" hidden>فروشنده‌ای ثبت نشده است.</p>
+    </section>
+
+    <section class="admin-section">
+      <h2>پشتیبان‌گیری</h2>
+      <p class="small-note">همهٔ داده‌های پنل (سفارش‌ها، درخواست‌ها، فروشنده‌ها) را به‌صورت فایل JSON خروجی بگیرید و در جای امن نگه دارید. با وارد کردن همان فایل، داده‌ها جایگزین می‌شوند.</p>
+      <div class="admin-backup-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="adminExportBtn">⬇ خروجی JSON</button>
+        <label class="btn btn-ghost btn-sm admin-import-label" for="adminImportFile">⬆ وارد کردن پشتیبان</label>
+        <input type="file" id="adminImportFile" accept="application/json,.json" hidden>
+      </div>
+      <p class="reg-msg" id="adminBackupMsg" role="status"></p>
+    </section>
+
+    <p class="admin-msg" id="adminMsg" role="status"></p>
+  </div>
+</main>
+
+<script src="js/escrow-engine.js"></script>
+<script src="js/receipt-image.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

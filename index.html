@@ -45,8 +45,8 @@
     </a>
     <nav class="main-nav" id="mainNav" aria-label="منوی اصلی">
       <a href="#how">چطور کار می‌کند؟</a>
-      <a href="#live-demo">دموی زنده</a>
-      <a href="#simulator">شبیه‌ساز</a>
+      <a href="#live-demo">سفارش و پیگیری</a>
+      <a href="#simulator">قدم‌های سفارش</a>
       <a href="#calculator">محاسبه کارمزد</a>
       <a href="#features">ویژگی‌ها</a>
       <a href="#seller-onboarding">فروشنده شوید</a>
@@ -231,8 +231,8 @@
 <!-- ESCROW SIMULATOR -->
 <section class="section" id="simulator">
   <div class="container">
-    <h2 class="section-title reveal">شبیه‌ساز <span class="grad-text">پرداخت امن</span> را امتحان کنید</h2>
-    <p class="section-sub reveal">یک معامله را قدم‌به‌قدم تجربه کنید؛ بدون اینکه پول واقعی جابه‌جا شود</p>
+    <h2 class="section-title reveal">قدم‌های یک <span class="grad-text">سفارش امن</span></h2>
+    <p class="section-sub reveal">پنج قدم یک معامله امن، از ساخت لینک تا آزادسازی پول</p>
     <div class="simulator reveal">
       <div class="sim-head">
         <label for="simPrice" class="calc-label">مبلغ کالا (تومان)</label>
@@ -283,14 +283,14 @@
         <h3>⚖️ اعتراض خریدار ثبت شد</h3>
         <p>خریدار با مدرک (عکس و فیلم) اعتراض کرده است: کالا با توضیحات فروشنده مغایرت دارد. داوری سپرخرید مدارک هر دو طرف را بررسی می‌کند.</p>
         <p>در صورت وارد بودن اعتراض، <strong id="simRefund">۴۰۴٬۰۰۰ تومان</strong> (مبلغ کالا + کارمزد) کامل به خریدار برمی‌گردد و فروشنده هیچ مبلغی دریافت نمی‌کند.</p>
-        <button type="button" class="btn btn-ghost btn-sm" id="simDisputeBack">بازگشت به شبیه‌ساز</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="simDisputeBack">بازگشت به قدم‌ها</button>
       </div>
       <div class="sim-controls">
         <button type="button" class="btn btn-primary" id="simNext">قدم بعد ←</button>
         <button type="button" class="btn btn-ghost" id="simReset">شروع دوباره</button>
         <button type="button" class="btn btn-ghost sim-dispute-btn" id="simDisputeBtn">ثبت اعتراض (شاخه اختلاف)</button>
       </div>
-      <p class="small-note">این شبیه‌ساز فقط نمایشی است؛ هیچ پول واقعی جابه‌جا نمی‌شود و هیچ سفارشی ثبت نمی‌گردد.</p>
+      <p class="small-note">این نمایش، قدم‌های واقعی یک سفارش را نشان می‌دهد؛ واریز با کارت‌به‌کارت انجام می‌شود و اپراتور هر واریز را دستی در بانک تطبیق می‌دهد.</p>
     </div>
   </div>
 </section>
@@ -298,11 +298,11 @@
 <!-- LIVE DEMO APP -->
 <section class="section section-alt" id="live-demo">
   <div class="container">
-    <h2 class="section-title reveal">دموی زنده <span class="grad-text">سپرخرید</span></h2>
-    <p class="section-sub reveal">یک معامله کامل را از درخواست یا ساخت لینک تا آزادسازی پول تجربه کنید — همین‌جا، در مرورگر شما</p>
+    <h2 class="section-title reveal">سفارش امن <span class="grad-text">سپرخرید</span></h2>
+    <p class="section-sub reveal">یک معامله کامل را از درخواست یا ساخت لینک تا آزادسازی پول ثبت و پیگیری کنید — سفارش‌ها روی همین دستگاه ذخیره می‌شوند</p>
     <div class="demo reveal">
-      <p class="demo-badge">دمو — پول واقعی جابه‌جا نمی‌شود</p>
-      <div class="demo-role-toggle" role="group" aria-label="نقش شما در دمو">
+      <p class="demo-badge">جریان واقعی دستی — واریز کارت‌به‌کارت، بررسی دستی اپراتور؛ بدون درگاه پرداخت و بدون تایید خودکار بانکی</p>
+      <div class="demo-role-toggle" role="group" aria-label="نقش شما">
         <button type="button" id="demoRoleBuyer" class="active" aria-pressed="true">من خریدارم 🙋</button>
         <button type="button" id="demoRoleSeller" aria-pressed="false">من فروشنده‌ام 🛍️</button>
       </div>
@@ -333,10 +333,10 @@
               <button type="button" class="btn btn-ghost btn-sm" id="demoCopyDmBtn">کپی پیام دایرکت</button>
             </div>
             <p class="demo-copy-msg" id="demoDmCopyMsg" role="status"></p>
-            <p class="small-note">شبیه‌سازی پاسخ فروشنده (در نسخه واقعی، فروشنده از اپلیکیشن خودش جواب می‌دهد):</p>
+            <p class="small-note">وقتی فروشنده در دایرکت جواب داد، نتیجه را اینجا ثبت کنید:</p>
             <div class="demo-link-actions">
-              <button type="button" class="btn btn-primary btn-sm" id="demoAcceptBtn">فروشنده قبول می‌کند ✓</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="demoDeclineBtn">فروشنده رد می‌کند ✕</button>
+              <button type="button" class="btn btn-primary btn-sm" id="demoAcceptBtn">فروشنده در دایرکت قبول کرد ✓</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="demoDeclineBtn">فروشنده در دایرکت رد کرد ✕</button>
             </div>
             <p class="demo-decline-warning" id="demoDeclineWarning" role="alert" hidden>⚠️ فروشنده درخواست پرداخت امن را رد کرد — این خودش یک علامت هشدار است؛ بهتر است خرید نکنید.</p>
             <p class="demo-msg" id="demoRequestMsg" role="status"></p>
@@ -405,6 +405,7 @@
               </div>
               <p class="demo-seller" id="demoDetailTracking" hidden>کد رهگیری: <strong dir="ltr" id="demoDetailTrackingCode">—</strong></p>
               <p class="demo-seller" id="demoDetailReceipt" hidden>شماره پیگیری بانکی: <strong dir="ltr" id="demoDetailReceiptRef">—</strong></p>
+              <div class="demo-receipt-img" id="demoDetailReceiptImg" hidden><span>تصویر رسید:</span><a id="demoDetailReceiptImgLink" href="#" target="_blank" rel="noopener"><img id="demoDetailReceiptImgEl" class="receipt-thumb" alt="تصویر رسید واریز"></a></div>
               <p class="demo-seller" id="demoDetailPayout" hidden>کارت تسویه فروشنده: <strong dir="ltr" id="demoDetailPayoutCard">—</strong></p>
               <p class="demo-risk" id="demoRiskLine" hidden></p>
               <div class="demo-ledger" id="demoLedgerBox" hidden>
@@ -416,7 +417,7 @@
                 <p class="settlement-number" id="demoCardNumber" dir="ltr">5022 2916 2246 8195</p>
                 <button type="button" class="btn btn-ghost btn-sm copy-card-btn" data-copy-target="demoCardNumber" data-copy-msg="demoCardCopyMsg">کپی شماره کارت</button>
                 <p class="copy-msg" id="demoCardCopyMsg" role="status"></p>
-                <p class="small-note">در دمو، پرداخت شبیه‌سازی می‌شود — پول واقعی جابه‌جا نمی‌شود.</p>
+                <p class="small-note">واریز واقعی به کارت بالا انجام می‌شود؛ بعد از واریز، شماره پیگیری و تصویر رسید را ثبت کنید تا اپراتور تطبیق بدهد.</p>
               </div>
               <div class="demo-actions" id="demoActions"></div>
               <form id="demoDisputeForm" class="demo-dispute-form" hidden>
@@ -443,7 +444,7 @@
       <!-- Orders list -->
       <div class="demo-orders">
         <div class="demo-orders-head">
-          <h3>سفارش‌های دمو</h3>
+          <h3>سفارش‌های من در این دستگاه</h3>
           <div class="demo-filters" role="group" aria-label="فیلتر سفارش‌ها">
             <button type="button" data-demo-filter="all" class="active">همه</button>
             <button type="button" data-demo-filter="created">در انتظار پرداخت</button>
@@ -453,13 +454,12 @@
             <button type="button" data-demo-filter="released">آزاد شده</button>
             <button type="button" data-demo-filter="refunded">بازپرداخت‌شده</button>
           </div>
-          <button type="button" class="btn btn-ghost btn-sm" id="demoSeedBtn">سفارش نمونه بساز</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="demoResetBtn">پاک کردن دمو</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="demoResetBtn">پاک کردن سفارش‌های این دستگاه</button>
         </div>
         <ul id="demoOrdersList" class="demo-orders-list"></ul>
         <p id="demoOrdersEmpty" class="small-note">هنوز سفارشی نیست — از پنل فروشنده یک لینک بسازید یا «سفارش نمونه بساز» را بزنید.</p>
       </div>
-      <p class="small-note">دمو روی همین مرورگر و با localStorage ذخیره می‌شود؛ با رفرش صفحه سفارش‌ها می‌مانند. هیچ پول واقعی جابه‌جا نمی‌شود و هیچ سفارشی به سرور فرستاده نمی‌شود.</p>
+      <p class="small-note">سفارش‌ها روی همین مرورگر و دستگاه ذخیره می‌شوند و با رفرش صفحه می‌مانند. واریزها به‌صورت دستی در بانک تطبیق داده می‌شوند و هیچ سفارشی به سرور فرستاده نمی‌شود.</p>
     </div>
   </div>
 </section>
@@ -483,7 +483,7 @@
         <li class="tracking-node" data-node="4"><span class="node-dot">۵</span><h3>تحویل شد</h3><p>کالا به دست شما رسید</p></li>
         <li class="tracking-node" data-node="5"><span class="node-dot">۶</span><h3>پول آزاد شد</h3><p>مبلغ به فروشنده واریز شد</p></li>
       </ol>
-      <p class="small-note">این رهگیری نمایشی است و کد رهگیری بالا، یک کد نمونه است.</p>
+      <p class="small-note">این بخش، مرحله‌های رهگیری یک سفارش را نشان می‌دهد؛ کد رهگیری هر سفارش در پنل سفارش ثبت می‌شود.</p>
     </div>
   </div>
 </section>
@@ -643,7 +643,7 @@
       <img src="assets/logo/logo-mark.svg" alt="لوگوی سپرخرید" width="72" height="72">
       <h3>تضمین سپرخرید</h3>
       <p>اگر کالا به دست‌تان نرسد یا با توضیحات فروشنده مغایرت اساسی داشته باشد و اعتراض شما وارد تشخیص داده شود، تمام مبلغ معامله به شما برمی‌گردد.</p>
-      <p class="small-note">جزئیات کامل شرایط تضمین و داوری در زمان راه‌اندازی نسخه واقعی منتشر می‌شود.</p>
+      <p class="small-note">شرایط تضمین و داوری در سوالات متداول همین صفحه آمده است.</p>
     </div>
   </div>
 </section>
@@ -763,7 +763,7 @@
       </div>
       <div class="faq-item">
         <button class="faq-q" aria-expanded="false">آیا سپرخرید الان فعال است و می‌توانم با آن پول واقعی جابه‌جا کنم؟</button>
-        <div class="faq-a"><p>خیر — این وب‌سایت یک نمونه کارکردی (دموی فرانت‌اند) است. جابه‌جایی واقعی پول پیش از راه‌اندازی، نیازمند همکاری با یک شریک پرداخت دارای مجوز (بانک مرکزی / شاپرک) است.</p></div>
+        <div class="faq-a"><p>سفارش‌ها به‌صورت دستی و با کارت‌به‌کارت انجام می‌شود: خریدار به کارت تسویهٔ سپرخرید واریز می‌کند، رسید و شماره پیگیری را ثبت می‌کند و اپراتور واریز را در بانک تطبیق می‌دهد. درگاه پرداخت خودکار و حساب امانی بانکی رسمی هنوز متصل نشده است؛ برای راه‌اندازی کامل، همکاری با یک شریک پرداخت دارای مجوز (بانک مرکزی / شاپرک) لازم است.</p></div>
       </div>
       <div class="faq-item">
         <button class="faq-q" aria-expanded="false">فروشنده‌ها چطور احراز هویت می‌شوند؟</button>
@@ -797,14 +797,14 @@
 <section class="cta-final" id="cta">
   <div class="container reveal">
     <h2>دفعه بعد که از اینستاگرام خرید می‌کنید، پول‌تان امن باشد</h2>
-    <p>به فهرست انتظار بپیوندید؛ به‌محض راه‌اندازی، اولین معامله‌های شما با سپرخرید انجام می‌شود.</p>
+    <p>به فهرست انتظار بپیوندید؛ به‌محض فعال شدن فروشنده‌ها، اولین معامله‌های شما با سپرخرید انجام می‌شود.</p>
     <form class="waitlist-form" id="waitlistForm">
       <label class="visually-hidden" for="waitlistEmail">ایمیل یا شماره موبایل</label>
       <input type="text" id="waitlistEmail" placeholder="ایمیل یا شماره موبایل شما" required>
       <button type="submit" class="btn btn-primary">ثبت‌نام در فهرست انتظار</button>
     </form>
     <p class="waitlist-msg" id="waitlistMsg" role="status" hidden>✅ ثبت شد! به‌محض راه‌اندازی خبرتان می‌کنیم.</p>
-    <p class="small-note">این فرم در نسخه دمو، اطلاعات را فقط روی همین صفحه نمایش می‌دهد و جایی ذخیره نمی‌شود.</p>
+    <p class="small-note">این فرم اطلاعات را فقط روی همین دستگاه نمایش می‌دهد و جایی ذخیره نمی‌شود.</p>
   </div>
 </section>
 
@@ -826,6 +826,7 @@
         <li><a href="#calculator">محاسبه کارمزد</a></li>
         <li><a href="#pricing">مقایسه تعرفه‌ها</a></li>
         <li><a href="#faq">سوالات متداول</a></li>
+        <li><a href="admin.html">پنل ادمین</a></li>
       </ul>
     </nav>
     <div>
@@ -835,7 +836,7 @@
     </div>
   </div>
   <div class="container footer-legal">
-    <p>⚠️ اطلاعیه مهم: این وب‌سایت یک نمونه کارکردی (دموی فرانت‌اند) است و در حال حاضر جابه‌جایی واقعی پول انجام نمی‌دهد. راه‌اندازی سرویس واقعی نیازمند همکاری با یک شریک پرداخت دارای مجوز از بانک مرکزی / شاپرک است. سپرخرید هیچ مجوزی برای پرداخت یا نگه‌داری وجه در حال حاضر ندارد و ادعایی درباره تراکنش‌ها یا کاربران واقعی نمی‌کند.</p>
+    <p>⚠️ اطلاعیه مهم: سپرخرید در حال حاضر با جریان دستی کارت‌به‌کارت کار می‌کند — خریدار به کارت تسویهٔ سپرخرید واریز می‌کند و اپراتور هر واریز را دستی در بانک تطبیق می‌دهد. درگاه پرداخت خودکار وجود ندارد و کارت تسویه، حساب امانی بانکی رسمی نیست؛ سپرخرید فعلاً هیچ مجوزی برای پرداخت یا نگه‌داری وجه ندارد و ادعایی درباره تراکنش‌ها یا کاربران واقعی نمی‌کند.</p>
     <p>© <span id="year">۲۰۲۶</span> سپرخرید — همه حقوق محفوظ است. آمارهای ذکرشده در صفحه بر اساس اعلام عمومی پلیس فتا است.</p>
   </div>
 </footer>
@@ -847,6 +848,7 @@
 
 <button type="button" class="back-to-top" id="backToTop" aria-label="بازگشت به بالای صفحه" title="بازگشت به بالا">↑</button>
 <script src="js/escrow-engine.js"></script>
+<script src="js/receipt-image.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

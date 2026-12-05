@@ -420,9 +420,9 @@
   window.addEventListener("resize", function () { maybeShowMobileCta(); });
   maybeShowMobileCta();
 
-  /* ---------- Live demo app (full escrow flow, localStorage) ---------- */
+  /* ---------- Order app (full escrow flow, localStorage) ---------- */
   var DEMO_KEY = "separekharid_demo_orders_v1";
-  /* The live demo is a thin UI over the escrow engine
+  /* The order app is a thin UI over the escrow engine
      (js/escrow-engine.js). All rules — fee, transitions, timeouts,
      dispute, risk — live in the engine; nothing is duplicated here.
      The demo API keeps the old lowercase status names so existing
@@ -548,6 +548,35 @@
   }
   function demoPay(code, receiptRef) {
     return demoApply(code, function (o) { return Engine.pay(o, receiptRef, { now: Date.now(), actor: "buyer", idempotencyKey: "demo-pay-" + code + "-" + demoKeyCounter }); });
+  }
+  /* Buyer submits the transfer receipt: the reference AND the
+     receipt image are both required. This only RECORDS the receipt
+     on the order (status stays CREATED); the money is held only
+     after the operator verifies the transfer in the admin panel
+     (verify payment → Engine.pay). The image lives on this device
+     and must also be sent in the DM — the site cannot receive it. */
+  function demoSubmitReceipt(code, receiptRef, receiptImage) {
+    var order = demoFindRaw(code);
+    if (!order || !Engine) return null;
+    var ref = String(receiptRef || "").trim();
+    var digits = ref.replace(/\D/g, "");
+    if (!ref || digits.length < 6) return null;
+    if (!receiptImage || typeof receiptImage !== "string" || receiptImage.indexOf("data:image/") !== 0) return null;
+    order.receiptRef = ref;
+    order.receiptImage = receiptImage;
+    order.receiptSubmittedAt = Date.now();
+    demoSave();
+    return demoView(order);
+  }
+  /* Ready-to-send DM text after the receipt is submitted: the buyer
+     sends this in the DM where they were talking, with the receipt
+     image attached. */
+  function demoPayDmText(order) {
+    return "سلام، واریز رو انجام دادم.\n" +
+      "کد سفارش: " + order.code + "\n" +
+      "مبلغ واریز: " + toFa(order.total) + " تومان\n" +
+      "شماره پیگیری بانکی: " + order.receiptRef + "\n" +
+      "تصویر رسید رو همین‌جا ضمیمه می‌کنم.";
   }
   function demoShip(code, tracking) {
     if (!tracking || !String(tracking).trim()) return null;
@@ -712,14 +741,24 @@
   var demoBuyerEmpty = document.getElementById("demoBuyerEmpty");
   var demoOrdersList = document.getElementById("demoOrdersList");
   var demoOrdersEmpty = document.getElementById("demoOrdersEmpty");
-  var demoSeedBtn = document.getElementById("demoSeedBtn");
   var demoResetBtn = document.getElementById("demoResetBtn");
   var demoLastCreated = null;
+  /* Receipt image the buyer picked but has not submitted yet — kept
+     in memory only until the payment is submitted. */
+  var demoPendingReceipt = null; // { code, dataUrl }
 
   function demoSetMsg(el, txt, isError) {
     if (!el) return;
     el.textContent = txt || "";
     el.classList.toggle("error", !!isError);
+  }
+  /* Copy text to the clipboard; falls back to showing the text when
+     the clipboard API is unavailable (in-app browsers, old devices). */
+  function copyText(text, msgEl, doneMsg) {
+    function done() { if (msgEl) msgEl.textContent = doneMsg || "✓ کپی شد."; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { if (msgEl) msgEl.textContent = text; });
+    } else if (msgEl) { msgEl.textContent = text; }
   }
   function demoRenderOrders() {
     if (!demoOrdersList) return;
@@ -791,6 +830,18 @@
       receiptRow.hidden = !order.receiptRef;
       set("demoDetailReceiptRef", order.receiptRef);
     }
+    /* Receipt image attached to the order (buyer's copy on this
+       device, or the operator's copy attached in the admin panel). */
+    var receiptImgRow = document.getElementById("demoDetailReceiptImg");
+    if (receiptImgRow) {
+      receiptImgRow.hidden = !order.receiptImage;
+      var receiptImgLink = document.getElementById("demoDetailReceiptImgLink");
+      var receiptImgEl = document.getElementById("demoDetailReceiptImgEl");
+      if (receiptImgLink && receiptImgEl && order.receiptImage) {
+        receiptImgLink.href = order.receiptImage;
+        receiptImgEl.src = order.receiptImage;
+      }
+    }
     var payoutRow = document.getElementById("demoDetailPayout");
     if (payoutRow) {
       payoutRow.hidden = !order.payoutCardMasked;
@@ -841,30 +892,123 @@
       actions.appendChild(b);
     }
     if (order.status === "created") {
-      /* Paying means: transfer card-to-card to the escrow card above,
-         then submit the bank transfer reference. Without a reference
-         the engine rejects the payment (see js/escrow-engine.js). */
-      var payWrap = document.createElement("div");
-      payWrap.style.cssText = "display:flex;gap:.5rem;flex-wrap:wrap;width:100%";
-      var receiptInput = document.createElement("input");
-      receiptInput.type = "text";
-      receiptInput.id = "demoReceiptInput";
-      receiptInput.placeholder = "شماره پیگیری/ارجاع بانکی واریز (حداقل ۶ رقم)";
-      receiptInput.style.cssText = "flex:1;min-width:200px;font-family:inherit;font-size:1rem;padding:.7rem 1rem;border:2px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(0,0,0,.32);color:#fff;min-height:48px";
-      receiptInput.setAttribute("dir", "ltr");
-      receiptInput.setAttribute("inputmode", "numeric");
-      var payBtn = document.createElement("button");
-      payBtn.type = "button";
-      payBtn.className = "btn btn-primary";
-      payBtn.textContent = "ثبت رسید و پرداخت — " + toFa(order.total) + " تومان";
-      payBtn.setAttribute("data-demo-action", "pay");
-      payWrap.appendChild(receiptInput);
-      payWrap.appendChild(payBtn);
-      actions.appendChild(payWrap);
-      var receiptNote = document.createElement("p");
-      receiptNote.className = "small-note";
-      receiptNote.textContent = "اول مبلغ را کارت‌به‌کارت به کارت سپرخرید بالا واریز کنید، بعد شماره پیگیری بانکی را اینجا ثبت کنید.";
-      actions.appendChild(receiptNote);
+      if (order.receiptRef && order.receiptImage) {
+        /* Receipt already submitted: show the DM text the buyer
+           sends in the DM (with the receipt image attached) and
+           the saved thumbnail. The order stays CREATED until the
+           operator verifies the transfer in the admin panel. */
+        var submitted = document.createElement("div");
+        submitted.className = "demo-receipt-submitted";
+        var okMsg = document.createElement("p");
+        okMsg.className = "demo-msg";
+        okMsg.textContent = "✓ رسید شما ثبت شد — در انتظار تایید واریز توسط اپراتور. پول هنوز آزاد نشده است.";
+        submitted.appendChild(okMsg);
+        var dmPara = document.createElement("p");
+        dmPara.className = "demo-dm";
+        dmPara.textContent = demoPayDmText(order);
+        submitted.appendChild(dmPara);
+        var dmCopyBtn = document.createElement("button");
+        dmCopyBtn.type = "button";
+        dmCopyBtn.className = "btn btn-ghost btn-sm";
+        dmCopyBtn.textContent = "کپی پیام دایرکت";
+        var dmCopyMsg = document.createElement("p");
+        dmCopyMsg.className = "demo-copy-msg";
+        dmCopyBtn.addEventListener("click", function () {
+          copyText(demoPayDmText(order), dmCopyMsg, "✓ پیام دایرکت کپی شد.");
+        });
+        submitted.appendChild(dmCopyBtn);
+        submitted.appendChild(dmCopyMsg);
+        var dmNote = document.createElement("p");
+        dmNote.className = "small-note";
+        dmNote.textContent = "این پیام را در همان دایرکتی که با فروشنده صحبت می‌کردید بفرستید و تصویر رسید را هم ضمیمه کنید — سایت نمی‌تواند تصویر رسید را مستقیم دریافت کند؛ تصویر فقط روی همین دستگاه ذخیره شده است.";
+        submitted.appendChild(dmNote);
+        var thumbLink = document.createElement("a");
+        thumbLink.href = order.receiptImage;
+        thumbLink.target = "_blank";
+        thumbLink.rel = "noopener";
+        var thumbImg = document.createElement("img");
+        thumbImg.src = order.receiptImage;
+        thumbImg.alt = "تصویر رسید واریز";
+        thumbImg.className = "receipt-thumb";
+        thumbLink.appendChild(thumbImg);
+        submitted.appendChild(thumbLink);
+        actions.appendChild(submitted);
+      } else {
+        /* Payment step: transfer card-to-card to the escrow card
+           above, then submit BOTH the bank transfer reference and
+           the receipt image. Without both, nothing is recorded. */
+        var receiptForm = document.createElement("div");
+        receiptForm.className = "demo-receipt-form";
+        var refLabel = document.createElement("label");
+        refLabel.className = "demo-field";
+        var refSpan = document.createElement("span");
+        refSpan.textContent = "شماره پیگیری/ارجاع بانکی واریز (حداقل ۶ رقم)";
+        var receiptInput = document.createElement("input");
+        receiptInput.type = "text";
+        receiptInput.id = "demoReceiptInput";
+        receiptInput.placeholder = "مثلاً 123456789";
+        receiptInput.setAttribute("dir", "ltr");
+        receiptInput.setAttribute("inputmode", "numeric");
+        refLabel.appendChild(refSpan);
+        refLabel.appendChild(receiptInput);
+        receiptForm.appendChild(refLabel);
+        var fileLabel = document.createElement("label");
+        fileLabel.className = "receipt-file-label";
+        fileLabel.textContent = "تصویر رسید واریز (عکس یا اسکرین‌شات) — الزامی";
+        var fileInput = document.createElement("input");
+        fileInput.type = "file";
+        fileInput.id = "demoReceiptFile";
+        fileInput.className = "receipt-file-input";
+        fileInput.setAttribute("accept", "image/*");
+        var previewImg = document.createElement("img");
+        previewImg.id = "demoReceiptPreview";
+        previewImg.className = "receipt-preview";
+        previewImg.alt = "پیش‌نمایش تصویر رسید";
+        previewImg.hidden = true;
+        /* Restore a just-picked image after a re-render. */
+        if (demoPendingReceipt && demoPendingReceipt.code === order.code) {
+          previewImg.src = demoPendingReceipt.dataUrl;
+          previewImg.hidden = false;
+        }
+        fileInput.addEventListener("change", function () {
+          var file = fileInput.files && fileInput.files[0];
+          if (!file) {
+            demoPendingReceipt = null;
+            previewImg.hidden = true;
+            previewImg.removeAttribute("src");
+            return;
+          }
+          var Receipt = (typeof window !== "undefined" && window.SepareKharidReceipt) || null;
+          if (!Receipt) {
+            demoSetMsg(demoBuyerMsg, "بارگذاری تصویر در این مرورگر ممکن نیست.", true);
+            return;
+          }
+          Receipt.compressImageFile(file, function (err, dataUrl) {
+            if (err) {
+              demoSetMsg(demoBuyerMsg, "تصویر رسید خوانده نشد — یک فایل تصویری معتبر انتخاب کنید.", true);
+              return;
+            }
+            demoPendingReceipt = { code: order.code, dataUrl: dataUrl };
+            previewImg.src = dataUrl;
+            previewImg.hidden = false;
+            demoSetMsg(demoBuyerMsg, "");
+          });
+        });
+        receiptForm.appendChild(fileLabel);
+        receiptForm.appendChild(fileInput);
+        receiptForm.appendChild(previewImg);
+        var submitBtn = document.createElement("button");
+        submitBtn.type = "button";
+        submitBtn.className = "btn btn-primary";
+        submitBtn.textContent = "ثبت رسید پرداخت — " + toFa(order.total) + " تومان";
+        submitBtn.setAttribute("data-demo-action", "submit-receipt");
+        receiptForm.appendChild(submitBtn);
+        var receiptNote = document.createElement("p");
+        receiptNote.className = "small-note";
+        receiptNote.textContent = "اول مبلغ را کارت‌به‌کارت به کارت سپرخرید بالا واریز کنید، بعد شماره پیگیری بانکی و تصویر رسید را اینجا ثبت کنید. هر دو لازم است؛ بدون تصویر رسید، پرداخت ثبت نمی‌شود.";
+        receiptForm.appendChild(receiptNote);
+        actions.appendChild(receiptForm);
+      }
     } else if (order.status === "held") {
       var wrap = document.createElement("div");
       wrap.style.cssText = "display:flex;gap:.5rem;flex-wrap:wrap;width:100%";
@@ -1148,19 +1292,25 @@
       var action = btn.getAttribute("data-demo-action");
       var order = demoFind(demoCurrentCode);
       if (!order) return;
-      if (action === "pay") {
+      if (action === "submit-receipt") {
         var receiptInput = document.getElementById("demoReceiptInput");
         var receiptRef = receiptInput ? receiptInput.value : "";
+        var pending = (demoPendingReceipt && demoPendingReceipt.code === order.code) ? demoPendingReceipt.dataUrl : null;
         if (!receiptRef || receiptRef.replace(/\D/g, "").length < 6) {
           demoSetMsg(demoBuyerMsg, "شماره پیگیری/ارجاع بانکی را وارد کنید (حداقل ۶ رقم). بدون رسید، پرداخت ثبت نمی‌شود.", true);
           return;
         }
-        var paid = demoPay(order.code, receiptRef);
-        if (!paid) {
-          demoSetMsg(demoBuyerMsg, "پرداخت ثبت نشد — شماره پیگیری را بررسی کنید.", true);
+        if (!pending) {
+          demoSetMsg(demoBuyerMsg, "تصویر رسید را هم انتخاب کنید (عکس یا اسکرین‌شات واریز). بدون تصویر رسید، پرداخت ثبت نمی‌شود.", true);
           return;
         }
-        demoSetMsg(demoBuyerMsg, "رسید ثبت شد — در انتظار تایید واریز. پول نزد سپرخرید امانت ماند.");
+        var submitted = demoSubmitReceipt(order.code, receiptRef, pending);
+        if (!submitted) {
+          demoSetMsg(demoBuyerMsg, "رسید ثبت نشد — شماره پیگیری و تصویر رسید را بررسی کنید.", true);
+          return;
+        }
+        demoPendingReceipt = null;
+        demoSetMsg(demoBuyerMsg, "رسید ثبت شد — در انتظار تایید واریز توسط اپراتور.");
       } else if (action === "ship") {
         var input = document.getElementById("demoTrackingInput");
         var tracking = input ? input.value : "";
@@ -1218,14 +1368,6 @@
       demoOpenOrder(btn.getAttribute("data-open-code"));
     });
   }
-  if (demoSeedBtn) {
-    demoSeedBtn.addEventListener("click", function () {
-      var order = demoCreate("فروشگاه مدلینا", "کفش کتانی", 400000);
-      demoCurrentCode = order.code;
-      demoRefresh();
-      demoSetMsg(demoBuyerMsg, "سفارش نمونه ساخته شد: " + order.code);
-    });
-  }
   if (demoResetBtn) {
     demoResetBtn.addEventListener("click", function () {
       demoReset();
@@ -1247,6 +1389,7 @@
       create: demoCreate, pay: demoPay, ship: demoShip, confirm: demoConfirm,
       dispute: demoDispute, refund: demoRefund, list: demoList, reset: demoReset,
       find: demoFind, open: demoOpenOrder, labels: DEMO_STATUS_LABELS, key: DEMO_KEY,
+      submitReceipt: demoSubmitReceipt, payDmText: demoPayDmText,
       createRequest: demoCreateRequest, acceptRequest: demoAcceptRequest,
       declineRequest: demoDeclineRequest, findRequest: demoFindRequest,
       listRequests: demoListRequests, dmText: demoDmText, setRole: demoSetRole,
@@ -1292,7 +1435,7 @@
     });
   });
 
-  /* ---------- Waitlist form (demo only) ---------- */
+  /* ---------- Waitlist form ---------- */
   var form = document.getElementById("waitlistForm");
   var msg = document.getElementById("waitlistMsg");
   form.addEventListener("submit", function (e) {
