@@ -290,7 +290,7 @@
         <button type="button" class="btn btn-ghost" id="simReset">شروع دوباره</button>
         <button type="button" class="btn btn-ghost sim-dispute-btn" id="simDisputeBtn">ثبت اعتراض (شاخه اختلاف)</button>
       </div>
-      <p class="small-note">این نمایش، قدم‌های واقعی یک سفارش را نشان می‌دهد؛ واریز با کارت‌به‌کارت انجام می‌شود و اپراتور هر واریز را دستی در بانک تطبیق می‌دهد.</p>
+      <p class="small-note">قدم‌های واقعی یک سفارش؛ واریز با کارت‌به‌کارت انجام می‌شود و اپراتور هر واریز را دستی در بانک تطبیق می‌دهد.</p>
     </div>
   </div>
 </section>
@@ -457,9 +457,9 @@
           <button type="button" class="btn btn-ghost btn-sm" id="demoResetBtn">پاک کردن سفارش‌های این دستگاه</button>
         </div>
         <ul id="demoOrdersList" class="demo-orders-list"></ul>
-        <p id="demoOrdersEmpty" class="small-note">هنوز سفارشی نیست — از پنل فروشنده یک لینک بسازید یا «سفارش نمونه بساز» را بزنید.</p>
+        <p id="demoOrdersEmpty" class="small-note">هنوز سفارشی نیست — از پنل فروشنده یک لینک بسازید یا کد سفارش را وارد کنید.</p>
       </div>
-      <p class="small-note">سفارش‌ها روی همین مرورگر و دستگاه ذخیره می‌شوند و با رفرش صفحه می‌مانند. واریزها به‌صورت دستی در بانک تطبیق داده می‌شوند و هیچ سفارشی به سرور فرستاده نمی‌شود.</p>
+      <p class="small-note">سفارش‌های شما روی همین دستگاه ذخیره می‌شوند؛ واریزها به‌صورت دستی در بانک تطبیق داده می‌شوند.</p>
     </div>
   </div>
 </section>
@@ -565,7 +565,7 @@
             <p>بعد از تایید تحویل، مبلغ کالا سریع و با تومان به شما تسویه می‌شود.</p>
           </li>
         </ol>
-        <a href="#cta" class="btn btn-primary">ثبت‌نام فروشندگان در فهرست انتظار</a>
+        <a href="#sellerRegisterForm" class="btn btn-primary">ثبت کارت تسویه فروشنده</a>
         <form id="sellerRegisterForm" class="seller-reg reveal" novalidate>
           <h3>ثبت کارت تسویه فروشنده</h3>
           <p class="small-note">تسویه سفارش‌ها به همین کارت انجام می‌شود. شماره کارت شما فقط برای تسویه استفاده می‌شود و برای خریداران نمایش داده نمی‌شود.</p>
@@ -583,22 +583,6 @@
           <p class="reg-msg" id="sellerRegMsg" role="status"></p>
         </form>
       </div>
-      <article class="seller-card reveal" aria-label="نمونه پروفایل فروشنده">
-        <p class="seller-card-tag">نمونه پروفایل (نمایشی)</p>
-        <div class="seller-card-head">
-          <span class="seller-avatar" aria-hidden="true">م</span>
-          <div>
-            <h3>مدلینا | پوشاک <span class="verified-badge" title="فروشنده احراز هویت‌شده">✓ تاییدشده</span></h3>
-            <p dir="ltr" class="seller-handle">@modelina.shop</p>
-          </div>
-        </div>
-        <div class="seller-stats">
-          <div><strong>۴٫۸ از ۵</strong><span>امتیاز خریداران</span></div>
-          <div><strong>۳۴۰</strong><span>سفارش موفق</span></div>
-          <div><strong>۱٪</strong><span>نرخ اختلاف</span></div>
-        </div>
-        <p class="seller-card-note">خریداران پیش از پرداخت، نشان اعتماد، امتیاز و نرخ اختلاف هر فروشنده را می‌بینند.</p>
-      </article>
     </div>
   </div>
 </section>
@@ -644,28 +628,6 @@
       <h3>تضمین سپرخرید</h3>
       <p>اگر کالا به دست‌تان نرسد یا با توضیحات فروشنده مغایرت اساسی داشته باشد و اعتراض شما وارد تشخیص داده شود، تمام مبلغ معامله به شما برمی‌گردد.</p>
       <p class="small-note">شرایط تضمین و داوری در سوالات متداول همین صفحه آمده است.</p>
-    </div>
-  </div>
-</section>
-
-<!-- TESTIMONIALS -->
-<section class="section section-alt" id="testimonials">
-  <div class="container">
-    <h2 class="section-title reveal">خریداران و فروشندگان چه می‌گویند؟</h2>
-    <p class="section-sub reveal">⚠️ این نظرات، مثال‌های تصویری (نمایشی) هستند و نظرات واقعی کاربران نیستند.</p>
-    <div class="testimonials-grid">
-      <blockquote class="testimonial reveal">
-        <p>«قبلاً از خرید از پیج‌های ناشناس می‌ترسیدم؛ حالا چون پولم پیش سپرخریده، با خیال راحت سفارش می‌دم.»</p>
-        <footer>— سارا، خریدار (مثال نمایشی)</footer>
-      </blockquote>
-      <blockquote class="testimonial reveal">
-        <p>«از وقتی لینک پرداخت امن می‌فرستم، مشتری‌ها خیلی راحت‌تر اعتماد می‌کنن و سفارشم بیشتر شده.»</p>
-        <footer>— امیر، فروشنده پوشاک (مثال نمایشی)</footer>
-      </blockquote>
-      <blockquote class="testimonial reveal">
-        <p>«کد رهگیری و پیام وضعیت سفارش، دیگه لازم نیست هر روز از فروشنده بپرسم کجای کاره.»</p>
-        <footer>— نگار، خریدار (مثال نمایشی)</footer>
-      </blockquote>
     </div>
   </div>
 </section>
@@ -797,14 +759,11 @@
 <section class="cta-final" id="cta">
   <div class="container reveal">
     <h2>دفعه بعد که از اینستاگرام خرید می‌کنید، پول‌تان امن باشد</h2>
-    <p>به فهرست انتظار بپیوندید؛ به‌محض فعال شدن فروشنده‌ها، اولین معامله‌های شما با سپرخرید انجام می‌شود.</p>
-    <form class="waitlist-form" id="waitlistForm">
-      <label class="visually-hidden" for="waitlistEmail">ایمیل یا شماره موبایل</label>
-      <input type="text" id="waitlistEmail" placeholder="ایمیل یا شماره موبایل شما" required>
-      <button type="submit" class="btn btn-primary">ثبت‌نام در فهرست انتظار</button>
-    </form>
-    <p class="waitlist-msg" id="waitlistMsg" role="status" hidden>✅ ثبت شد! به‌محض راه‌اندازی خبرتان می‌کنیم.</p>
-    <p class="small-note">این فرم اطلاعات را فقط روی همین دستگاه نمایش می‌دهد و جایی ذخیره نمی‌شود.</p>
+    <p>فروشنده‌اید؟ کارت تسویه‌تان را ثبت کنید و لینک پرداخت امن بسازید. خریدارید؟ همین حالا سفارش امن بسازید.</p>
+    <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;margin-top:1.5rem">
+      <a href="#sellerRegisterForm" class="btn btn-primary">ثبت کارت تسویه فروشنده</a>
+      <a href="#simulator" class="btn btn-ghost">ساخت سفارش امن</a>
+    </div>
   </div>
 </section>
 
@@ -831,12 +790,11 @@
     </nav>
     <div>
       <h3>تماس</h3>
-      <p>ایمیل: <a href="mailto:hello@separekharid.ir">hello@separekharid.ir</a> <span class="small-note">(ایمیل نمایشی)</span></p>
-      <p>اینستاگرام: <span dir="ltr">@separekharid</span> <span class="small-note">(به‌زودی)</span></p>
+      <p>اینستاگرام: <span dir="ltr">@separekharid</span></p>
     </div>
   </div>
   <div class="container footer-legal">
-    <p>⚠️ اطلاعیه مهم: سپرخرید در حال حاضر با جریان دستی کارت‌به‌کارت کار می‌کند — خریدار به کارت تسویهٔ سپرخرید واریز می‌کند و اپراتور هر واریز را دستی در بانک تطبیق می‌دهد. درگاه پرداخت خودکار وجود ندارد و کارت تسویه، حساب امانی بانکی رسمی نیست؛ سپرخرید فعلاً هیچ مجوزی برای پرداخت یا نگه‌داری وجه ندارد و ادعایی درباره تراکنش‌ها یا کاربران واقعی نمی‌کند.</p>
+    <p>سپرخرید با جریان دستی کارت‌به‌کارت کار می‌کند: خریدار به کارت تسویهٔ سپرخرید واریز می‌کند و اپراتور هر واریز را دستی در بانک تطبیق می‌دهد. درگاه پرداخت خودکار وجود ندارد و کارت تسویه، حساب امانی بانکی رسمی نیست.</p>
     <p>© <span id="year">۲۰۲۶</span> سپرخرید — همه حقوق محفوظ است. آمارهای ذکرشده در صفحه بر اساس اعلام عمومی پلیس فتا است.</p>
   </div>
 </footer>

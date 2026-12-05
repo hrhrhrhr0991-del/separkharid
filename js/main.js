@@ -1435,15 +1435,6 @@
     });
   });
 
-  /* ---------- Waitlist form ---------- */
-  var form = document.getElementById("waitlistForm");
-  var msg = document.getElementById("waitlistMsg");
-  form.addEventListener("submit", function (e) {
-    e.preventDefault();
-    msg.hidden = false;
-    form.reset();
-  });
-
   /* ---------- Footer year (Persian digits) ---------- */
   var yearEl = document.getElementById("year");
   if (yearEl) {
